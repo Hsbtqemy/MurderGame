@@ -40,7 +40,7 @@ test('le scénario d\'exemple est valide, un scénario fautif est refusé', () =
 });
 
 test('aucun secret ne sort, à chaque moment de la partie', () => {
-  const P = lancer(8); etanche(P);
+  const P = lancer(histoire.personnages.length); etanche(P);
   fait(P, 'ada', { type: 'indice', mot: 'verglas' });
   fait(P, 'victor', { type: 'pause', on: true }); etanche(P);
   fait(P, 'ada', { type: 'proposer', qui: 'solene' }); fait(P, 'solene', { type: 'accepter', qui: 'ada' }); etanche(P);
@@ -64,7 +64,7 @@ test('le noyau est toujours distribué et il faut assez de joueurs', () => {
 
 test('un retardataire prend un personnage libre, jusqu\'à la limite', () => {
   const P = lancer(5);
-  for (const n of ['Tard', 'Plus tard', 'Encore']) assert.ok(jeu.rejoindre(P, { id: n, nom: n }).perso);
+  for (let n = 5; n < histoire.personnages.length; n++) assert.ok(jeu.rejoindre(P, { id: `t${n}`, nom: `Tard ${n}` }).perso);
   refuse(() => jeu.rejoindre(P, { id: 'trop', nom: 'Trop' }));
 });
 

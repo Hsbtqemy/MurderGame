@@ -24,7 +24,8 @@
         "victor": "Il te doit de l'argent, une petite somme.",
         "ada": "Tu es sûr de l'avoir déjà croisée, mais où ?",
         "irene": "Elle t'a demandé des gouttes pour dormir la semaine dernière.",
-        "marius": "Il t'évite depuis hier."
+        "marius": "Il t'évite depuis hier.",
+        "lucien": "Il a tamponné des papiers pour toi, il y a six ans, sans les lire."
       },
       "mot": "marmotte",
       "cercle": "cle",
@@ -75,7 +76,8 @@
         "victor": "Il t'a payée d'avance, en liquide.",
         "solene": "Elle a demandé trois fois la même valse.",
         "irene": "La seule à t'avoir proposé à manger.",
-        "theo": "Il t'a reconnue. Il n'a rien dit, pour l'instant."
+        "theo": "Il t'a reconnue. Il n'a rien dit, pour l'instant.",
+        "hortense": "Elle prend des notes dès que tu parles."
       },
       "mot": "parapluie",
       "cercle": "valse",
@@ -125,7 +127,8 @@
         "victor": "Il voulait la vente. Tu lui en veux.",
         "irene": "Elle est ici depuis plus longtemps que toi.",
         "ada": "Tu n'as jamais signé son contrat.",
-        "marius": "Il connaît tes allées et venues."
+        "marius": "Il connaît tes allées et venues.",
+        "lucien": "Il a évité ton regard toute la soirée."
       },
       "mot": "confiture",
       "cercle": "cle",
@@ -174,7 +177,8 @@
         "solene": "Elle ignore que la vente était presque signée.",
         "ada": "Tu l'as engagée sur un coup de tête.",
         "irene": "Elle t'a surpris à fouiller le bureau.",
-        "colette": "Elle t'a prédit une bonne année."
+        "colette": "Elle t'a prédit une bonne année.",
+        "lucien": "Il devait apporter l'acte de vente."
       },
       "mot": "trombone",
       "cercle": "valse",
@@ -223,7 +227,8 @@
         "solene": "Tu l'as presque élevée.",
         "victor": "Tu l'as surpris dans le bureau d'Armand.",
         "ada": "Elle mange comme quelqu'un qui n'a pas mangé.",
-        "theo": "Il vole du sucre, tu laisses faire."
+        "theo": "Il vole du sucre, tu laisses faire.",
+        "hortense": "Elle t'a demandé quel poison ne laisse pas de goût."
       },
       "mot": "girafe",
       "cercle": "valse",
@@ -261,7 +266,8 @@
       "relations": {
         "solene": "Ta patronne, bientôt.",
         "basile": "Son regard, hier, t'a mis mal à l'aise.",
-        "irene": "Elle te garde toujours une assiette."
+        "irene": "Elle te garde toujours une assiette.",
+        "hortense": "Sa machine à écrire t'empêche de dormir."
       },
       "mot": "ficelle",
       "cercle": "cle",
@@ -292,7 +298,8 @@
       "nuit": "Tu te revois tirer la Lune et la Tour. Pour qui ?",
       "relations": {
         "victor": "Tu lui as promis la fortune.",
-        "ada": "Elle ne croit pas à tes cartes."
+        "ada": "Elle ne croit pas à tes cartes.",
+        "hortense": "Elle a noté toutes tes prédictions."
       },
       "mot": "casserole",
       "cercle": "cle",
@@ -323,7 +330,8 @@
       "nuit": "Tu te revois dehors, dans la neige, sans manteau.",
       "relations": {
         "ada": "Tu connais son vrai métier.",
-        "irene": "Elle fait semblant de ne pas voir le sucre disparaître."
+        "irene": "Elle fait semblant de ne pas voir le sucre disparaître.",
+        "lucien": "Il t'a proposé cher pour redescendre avant minuit."
       },
       "mot": "pantoufle",
       "cercle": "valse",
@@ -339,6 +347,81 @@
           "texte": "Tu as fait le tour de l'hôtel. Aucune trace dans la neige : personne n'est entré ni sorti.",
           "besoin": [
             "VERGLAS"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hortense",
+      "nom": "Hortense Valmont",
+      "metier": "Romancière",
+      "bio": "Tu écris des romans policiers. Le dernier n'avance pas, alors tu observes les autres.",
+      "jeu": "Curieuse, un peu froide. Tu poses des questions indiscrètes et tu notes les réponses.",
+      "montrer": "Tu répètes à voix basse les phrases qui te plaisent.",
+      "secret": "Ton prochain roman raconte la mort d'un hôtelier. Tu l'as commencé en octobre, ici même.",
+      "nuit": "Tu te revois devant ta machine à écrire. La page, elle, est restée blanche.",
+      "relations": {
+        "irene": "Elle a mal pris ta question sur les poisons.",
+        "colette": "Tu lui as volé une réplique pour ton livre.",
+        "lucien": "Il a reconnu quelqu'un dans ton roman.",
+        "ada": "Une pianiste qui écoute aux portes, ça ferait un bon personnage."
+      },
+      "mot": "trampoline",
+      "cercle": "valse",
+      "motDePasse": "ÉCUME",
+      "missions": [
+        "Fais raconter à quelqu'un son pire souvenir",
+        "Répète une phrase d'un autre joueur sans qu'il le remarque"
+      ],
+      "souvenirs": [
+        {
+          "id": "h1",
+          "titre": "Le chapitre volé",
+          "texte": "Armand avait lu ton manuscrit. Il t'a dit : « Un poison, dans mon hôtel ? Trop compliqué. » Il a ri, et il t'a rendu les pages.",
+          "besoin": [
+            "MANUSCRIT"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lucien",
+      "nom": "Lucien Ferrand",
+      "metier": "Notaire",
+      "bio": "Tu es venu faire signer la vente de l'hôtel. Officiellement, tu es là pour le ski.",
+      "jeu": "Prudent, très poli. Tu réponds « cela dépend » à presque tout.",
+      "montrer": "Tu relis tout ce qu'on te tend, même le menu.",
+      "secret": "Tu as égaré l'acte de vente pendant la soirée, et tu n'as prévenu personne.",
+      "nuit": "Tu te revois chercher ta sacoche sous les tables. Ensuite, plus rien.",
+      "relations": {
+        "solene": "Tu sais pour la vente. Tu espères qu'elle ne te demandera rien.",
+        "victor": "Il t'a appelé dix fois cette semaine.",
+        "basile": "Un vieux client. Un dossier que tu aurais dû lire.",
+        "theo": "Il a refusé de te redescendre dans la vallée.",
+        "hortense": "Son hôtelier ressemble beaucoup à Armand."
+      },
+      "mot": "artichaut",
+      "cercle": "cle",
+      "motDePasse": "SABLE",
+      "missions": [
+        "Fais promettre quelque chose à quelqu'un devant témoin",
+        "Découvre qui voulait que la vente échoue"
+      ],
+      "souvenirs": [
+        {
+          "id": "l1",
+          "titre": "La sacoche ouverte",
+          "texte": "Armand a pris l'acte dans ta sacoche. Il voulait le relire avant de signer. Il n'avait pas encore décidé.",
+          "besoin": [
+            "ACTE"
+          ]
+        },
+        {
+          "id": "l2",
+          "titre": "Le tampon",
+          "texte": "Il y a six ans, tu as validé un certificat médical signé par Basile. Armand t'avait demandé de ne pas poser de questions.",
+          "besoin": [
+            "CHEMISE"
           ]
         }
       ]
@@ -369,6 +452,21 @@
       "mot": "REGISTRE",
       "titre": "Le registre de nuit",
       "texte": "Dernière ligne : « 2 h 50, chambre 4. Demande du linge propre, tout de suite. »"
+    },
+    {
+      "mot": "CHEMISE",
+      "titre": "La chemise vide",
+      "texte": "Dans le bureau d'Armand, une chemise en carton : « Certificat médical, l'original. À garder sous clé. » Il n'y a plus rien dedans."
+    },
+    {
+      "mot": "ACTE",
+      "titre": "L'acte de vente",
+      "texte": "L'acte de vente de l'hôtel, plié en quatre. Il manque une seule signature : celle d'Armand."
+    },
+    {
+      "mot": "MANUSCRIT",
+      "titre": "Les pages tapées",
+      "texte": "Un roman inachevé, daté d'octobre. Un hôtelier y meurt dans son jardin d'hiver, empoisonné à minuit."
     }
   ],
   "cercles": {
@@ -388,11 +486,12 @@
     "Avec quel objet ?",
     "Pourquoi personne ne se souvient de rien ?",
     "Qui était encore debout à cette heure-là ?",
-    "Quel indice est une fausse piste ?"
+    "Quels indices sont de fausses pistes ?"
   ],
   "denouement": [
     "Irène voulait endormir Armand. Elle a vidé ses gouttes dans le punch, et tout l'hôtel a perdu la mémoire.",
     "À 2 h 40, Basile a réclamé son faux certificat. Armand a refusé. Basile a saisi le métronome de la main gauche.",
-    "Ada aussi est gauchère, et elle avait du sang sur les mains. Mais Victor l'entendait jouer à la même heure. Dix minutes plus tard, la chambre 4 demandait du linge propre : celle de Basile."
+    "Ada aussi est gauchère, et elle avait du sang sur les mains. Mais Victor l'entendait jouer à la même heure. Dix minutes plus tard, la chambre 4 demandait du linge propre : celle de Basile.",
+    "La lettre de menace était une plaisanterie de Victor. Le manuscrit n'était qu'un roman, et la vente n'a tué personne."
   ]
 }

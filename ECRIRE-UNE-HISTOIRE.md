@@ -28,7 +28,7 @@ Vérifie ton fichier à tout moment : `npm run verifier -- chemin/mon-histoire`.
 
 ## Personnages
 
-Ceux marqués `"indispensable": true` sont toujours joués : leur nombre est le minimum de joueurs. Les autres s'ajoutent dans l'ordre du fichier. Pour jouer à 12, il faut donc 12 personnages. L'enquête doit pouvoir se résoudre avec les seuls indispensables.
+Ceux marqués `"indispensable": true` sont toujours joués : leur nombre est le minimum de joueurs. Les autres s'ajoutent dans l'ordre du fichier. Le format de base est de 10 personnages ; il en faut 12 pour jouer à 12. L'enquête doit pouvoir se résoudre avec les seuls indispensables.
 
 | Champ | Rôle |
 |---|---|
@@ -48,3 +48,13 @@ Ceux marqués `"indispensable": true` sont toujours joués : leur nombre est le 
 
 - `indices` : `mot` (imprimé sur la carte cachée), `titre`, `texte`. Si la table est bloquée, l'organisateur les révèle dans l'ordre du fichier.
 - `cercles` : `titre`, `signe` (le geste) et `secret`, lu quand deux membres se reconnaissent.
+
+## Équilibrer pour 10 joueurs
+
+L'histoire d'exemple sert de repère :
+
+- 5 personnages indispensables et 5 facultatifs, pour jouer aussi à moins de 10 ;
+- 8 indices, dont 2 fausses pistes ;
+- 2 cercles de 5, chacun avec au moins 2 indispensables ;
+- un nombre pair de joueurs, pour que chacun puisse avoir un allié ;
+- 3 à 6 relations par personnage, dont plusieurs avec des indispensables.
