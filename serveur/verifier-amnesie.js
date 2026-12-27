@@ -83,6 +83,29 @@ export function verifierAmnesie(h) {
     }
   }
 
+  const trouvailles = h.personnages.flatMap(p => liste(p.identite).map(s => [p, s?.trouvaille]).filter(([, x]) => x !== undefined));
+  for (const [p, x] of trouvailles) {
+    exige(x, ['objet', 'idee'], `Personnage « ${p.nom} », trouvaille`);
+    if (!objet(x)) continue;
+    if (x.doute !== undefined && !texte(x.doute)) erreurs.push(`Personnage « ${p.nom} », trouvaille : « doute » est vide.`);
+    if (x.verite !== undefined) { exige(x.verite, ['texte'], `Personnage « ${p.nom} », vérité de la trouvaille`); besoins(x.verite?.besoin, `Personnage « ${p.nom} », vérité de la trouvaille`); }
+    if (x.explication !== undefined) erreurs.push(`Personnage « ${p.nom} », trouvaille : « explication » n'existe plus. Écris « doute » et « verite ».`);
+  }
+  if (h.sabotage !== undefined) {
+    const S = h.sabotage;
+    if (!liste(S?.images).length || !S.images.every(texte)) erreurs.push('Sabotage : « images » doit être une liste de textes.');
+    if (!liste(S?.objets).length || !S.objets.every(objet)) erreurs.push('Sabotage : « objets » doit être une liste.');
+    else S.objets.forEach((x, n) => { exige(x, ['objet', 'idee'], `Sabotage, objet ${n + 1}`); if (Object.keys(x).length > 2) erreurs.push(`Sabotage, objet ${n + 1} : seulement « objet » et « idee ».`); });
+    unique([...h.personnages.flatMap(p => liste(p.identite).flatMap(s => liste(s?.trompeurs).map(t => t?.image))), ...liste(S?.images)], 'Fausse image');
+    // Sans objets au doute par défaut ni fausses images dans l'histoire, un coup du coupable se repère.
+    if (trouvailles.filter(([, x]) => !x?.doute && !x?.verite).length < 3) avis.push('Sabotage : il faut au moins trois trouvailles sans « doute » ni « verite », sinon un objet glissé se repère.');
+    if (h.personnages.flatMap(p => liste(p.identite).flatMap(s => liste(s?.trompeurs))).length < 3) avis.push('Sabotage : il faut au moins trois mots trompeurs, sinon une fausse image soufflée se repère.');
+    if (!h.indices.some(i => i.marge)) avis.push('Sabotage : aucune carte n\'a de « marge », une note en marge viendra donc toujours du coupable.');
+  }
+  // Une note qui cite un nom absent de la liste désignerait un personnage non joué.
+  const surs = new Set([...h.personnages.filter(p => p.indispensable && !p.horsListe).map(p => p.id), h.mort.id, h.absents[0].id]);
+  for (const i of h.indices) if (i.marge !== undefined && !surs.has(i.marge)) erreurs.push(`Carte « ${i.mot} » : « marge » doit citer un personnage indispensable, le mort ou le premier absent.`);
+
   // Tous les textes montrés aux joueurs, pour les marqueurs et les accords.
   const textes = []; (function lire(o, ou) { if (typeof o === 'string') textes.push([ou, o]); else if (o && typeof o === 'object') for (const [k, v] of Object.entries(o)) lire(v, ou ? `${ou}.${k}` : k); })(h, '');
   const cites = new Set();

@@ -14,9 +14,10 @@ let wiz = null, decouverte = false, cache = false, msg = '', sur = null, horsLig
 const KINDS = ['Entendu', 'Vu', 'Doute', 'Preuve'], TAGS = ['A menti', 'A un mobile', 'A un alibi', 'Cache quelque chose', 'Se contredit', 'Coopère'];
 const LINKS = { protege: ['protège', '#a8d5e2'], veut: ['en veut à', '#ff7657'], ment: ['ment à', '#ffd9a8'], allie: ['est de mèche avec', '#f1f6f7'] };
 const blank = () => ({ x: '', k: 'Entendu', who: [], q: '', c: '' });
-const carnetVide = () => ({ notes: [], ans: {}, links: [], tags: {}, mark: {}, goal: {}, wrong: {}, noms: {}, why: '', draft: blank() });
+const carnetVide = () => ({ notes: [], ans: {}, links: [], tags: {}, mark: {}, goal: {}, wrong: {}, noms: {}, marges: {}, why: '', draft: blank() });
 const RULES = {
   corbeau: "N'importe qui peut être le corbeau, même le coupable. Ses menaces ne prouvent rien.",
+  poche: "Tout ce que tu trouves n'est pas vrai. Montrer un objet ne montre pas ce que tu en penses.",
   dire: "Place-les naturellement. Ils réveillent peut-être la mémoire de quelqu'un.",
   entendre: "Le mot compte seulement s'il vient de la bonne personne. Trois essais sans effet, et il faut attendre.",
   mot: "Glisse ce mot dans une conversation. Cinq minutes sans être dénoncé, c'est gagné.",
@@ -48,7 +49,7 @@ function recevoir(v) {
   if (v.moi && v.mode === 'amnesie') {
     // Le serveur donne des durées : on les change en heures de fin, puis on redemande l'état à la première échéance.
     const attentes = ['saisie', 'nomApres', 'faceApres'].filter(k => v.moi[k] > 0).map(k => { const d = v.moi[k]; v.moi[k] = Date.now() + d; return d; });
-    if (v.moi.corbeau?.reste > 0) { const d = v.moi.corbeau.reste; v.moi.corbeau.reste = Date.now() + d; attentes.push(d); }
+    for (const x of [v.moi.corbeau, v.moi.sabotage]) if (x?.reste > 0) { const d = x.reste; x.reste = Date.now() + d; attentes.push(d); }
     if (attentes.length) finMot = setTimeout(charger, Math.min(...attentes) + 500);
   }
   if (v.moi?.mot?.etat === 'encours') { v.moi.mot.fin = Date.now() + v.moi.mot.reste; finMot = setTimeout(charger, v.moi.mot.reste + 500); }
@@ -206,7 +207,7 @@ const V = {
     const m = E.moi, allie = Object.keys(m.allies).find(i => m.allies[i] === 1);
     const origine = i => i.partage ? `Versé au dossier par ${i.par ? nom(i.par) : "l'organisation"}` : i.trouve ? (allie ? `Partagé avec ${nom(allie)}` : "Tu ne l'as montré à personne") : `Reçu grâce à ton alliance avec ${nom(i.recu)}`;
     return `${tete}<form id="f-code"><label for="i-code">Mot de la carte</label><div class="row"><input type="text" id="i-code" data-garde autocapitalize="characters" autocomplete="off" spellcheck="false"><button class="ice">Entrer</button></div>${erreur()}</form>
-    <h2>Indices</h2>${m.indices.length ? m.indices.map(i => `<div class="paper"><h3>${esc(i.titre)}</h3><p>${esc(i.texte)}</p><p class="dim">${origine(i)}${K.wrong[i.mot] ? '. Fausse piste.' : '.'}</p><div class="row">${i.partage ? '' : `<button class="go" style="flex:1 1 100%" data-share="${esc(i.mot)}">Montrer à tous</button>`}<button class="line" style="flex:1" data-wrong="${esc(i.mot)}">${K.wrong[i.mot] ? 'À garder' : 'Fausse piste ?'}</button><button class="line" style="flex:1" data-note="c|${esc(i.mot)}">Noter</button></div></div>`).join('') : '<div class="hole">Aucun indice</div>'}`;
+    <h2>Indices</h2>${m.indices.length ? m.indices.map(i => `<div class="paper"><h3>${esc(i.titre)}</h3><p>${esc(i.texte)}</p>${(i.notes ?? []).map(n => `<p class="crayon">${K.marges[i.mot]?.includes(n) ? '' : '<b>Nouveau</b> '}Au crayon : « Demandez à ${esc(n)} »</p>`).join('')}<p class="dim">${origine(i)}${K.wrong[i.mot] ? '. Fausse piste.' : '.'}</p><div class="row">${i.partage ? '' : `<button class="go" style="flex:1 1 100%" data-share="${esc(i.mot)}">Montrer à tous</button>`}<button class="line" style="flex:1" data-wrong="${esc(i.mot)}">${K.wrong[i.mot] ? 'À garder' : 'Fausse piste ?'}</button><button class="line" style="flex:1" data-note="c|${esc(i.mot)}">Noter</button></div></div>`).join('') : '<div class="hole">Aucun indice</div>'}`;
   },
   table: () => `<h1 style="margin:24px 0 8px">Autour de la table</h1>
     ${autres().map(p => { const r = E.moi.relais[p.id]; return `<div class="pers">${face(p.id)}<div class="row"><div><h3>${esc(p.nom)}</h3><p>${esc(p.metier)}, ${esc(p.joueur)}. <span class="stat">${p.etat}</span></p></div><button data-note="who|${p.id}" aria-label="Noter sur ${esc(p.nom)}">Noter</button></div>
@@ -228,6 +229,7 @@ const V = {
     <div class="paper ${coupable || ok ? 'ice-p' : ''}">${moi ? `<h3>${coupable ? (bon * 2 > f.total ? 'Tu as été démasqué' : "Tu t'en sors") : ok ? 'Tu avais raison' : `Tu accusais ${nom(moi.accuse)}`}</h3>` : ''}<p>${s(bon, 'accusation')} sur ${f.total} ${bon > 1 ? 'visaient' : 'visait'} juste.${f.enAttente ? ` ${f.enAttente > 1 ? `${f.enAttente} joueurs n'ont` : "1 joueur n'a"} pas encore accusé : pas de spoiler.` : ''}</p></div>
     ${f.identites ? `<h2>Qui était qui</h2>${f.identites.map(x => `<p><b>${nom(x.id)}</b> était ${esc(x.nom)}</p>`).join('')}<p>Dans la liste, la victime était <b>${esc(f.mort)}</b>.${moi?.accuseMort ? (moi.accuseMort === f.mort ? ' Tu avais trouvé.' : ` Tu pensais à ${esc(moi.accuseMort)}.`) : ''}</p>` : ''}
     ${f.corbeau ? `<h2>Le corbeau</h2><p>C'était <b>${nom(f.corbeau.id)}</b>, avec ${s(f.corbeau.envoyees, 'message')}. ${f.corbeau.demasque ? 'La table a trouvé.' : 'La table ne l\'a pas démasqué.'}</p>` : ''}
+    ${f.coups?.length ? `<h2>Les coups du coupable</h2>${f.coups.map(c => `<p>${c.qui ? `<b>${nom(c.qui)}</b>, ${c.type === 'image' ? 'faux souvenir' : 'objet glissé'}` : `<b>${esc(c.carte)}</b>, note au crayon`} : ${esc(c.texte)}</p>`).join('')}` : ''}
     <h2>Ce qui s'est passé</h2>${f.texte.map(t => `<p>${esc(t)}</p>`).join('')}
     <h2>Côté missions</h2>${f.scores.map(x => `<p><b>${nom(x.id)}</b> : ${s(x.n, 'réussie')}</p>`).join('')}${f.trahisons.map(x => `<p><b>${nom(x.de)}</b> a trahi son alliance avec <b>${nom(x.a)}</b>.</p>`).join('')}
     <h2>Les accusations</h2>${Object.entries(f.voix).sort((a, b) => b[1] - a[1]).map(([i, n]) => `<div class="pers">${face(i)}<div><h3>${nom(i)}</h3><p>${n} voix</p></div></div>`).join('')}`;
@@ -287,9 +289,11 @@ const poses = {};
 function poserHtml(el, html) {
   if (poses[el.id] === html) return;
   poses[el.id] = html;
+  const ouverts = [...el.querySelectorAll('details[open]')].map(x => x.id);
   const gardes = [...el.querySelectorAll('[data-garde]')].map(x => [x.id, x.value]), a = document.activeElement;
   const cle = el.contains(a) && (a.id ? '#' + CSS.escape(a.id) : [...a.attributes].filter(x => x.name.startsWith('data-')).map(x => `[${x.name}="${CSS.escape(x.value)}"]`)[0]);
   el.innerHTML = html;
+  for (const id of ouverts) { const x = id && document.getElementById(id); if (x) x.open = true; }
   for (const [id, v] of gardes) { const x = document.getElementById(id); if (x && v && (x.tagName !== 'SELECT' || [...x.options].some(o => o.value === v))) x.value = v; }
   if (cle) el.querySelector(cle)?.focus({ preventScroll: true });
 }
@@ -320,6 +324,8 @@ function voile() {
   else if (m.resume) h = `<h1>Pendant ton absence</h1>${m.resume.length ? journal(m.resume) : "<p>Il ne s'est rien passé.</p>"}<button class="go" id="o-recap" style="margin-top:20px">Continuer</button>`;
   // Même écran pour tous les souvenirs : une couleur différente trahirait le coupable aux voisins.
   else if (tab !== 'orga' && (u = m.lettres?.findIndex(x => !x.lu)) >= 0) { mem = true; h = `<h1>Une lettre anonyme</h1><p>${esc(m.lettres[u].texte)}</p><p><b>Le corbeau</b></p><button class="go" data-lettre="${u}">Garder ça pour moi</button>`; }
+  else if (tab !== 'orga' && (u = m.poche?.findIndex(x => !x.lu)) >= 0) { mem = true; h = `<h1>Dans ta poche</h1><h3 style="margin-bottom:12px">${esc(m.poche[u].objet)}</h3><p>${esc(m.poche[u].idee)}</p>${m.poche[u].doute ? `<p>${esc(m.poche[u].doute)}</p>` : ''}<button class="go" data-objet="${u}">Garder ça pour moi</button>`; }
+  else if (tab !== 'orga' && (u = m.montres?.findIndex(x => !x.lu)) >= 0) { mem = true; h = `<h1>${nom(m.montres[u].de)} te montre un objet</h1><p>${esc(m.montres[u].objet)}</p><button class="go" data-montre="${u}">J'ai vu</button>`; }
   else if (tab !== 'orga' && (u = m.souvenirs.find(x => !x.lu))) { mem = true; h = `<h1>Un souvenir te revient</h1><h3 style="margin-bottom:12px">${esc(u.titre)}</h3><p>${esc(u.texte)}</p>${u.coupable ? '<p><b>À partir de maintenant, mens.</b></p>' : ''}<button class="go" data-mem="${esc(u.id)}">Garder ça pour moi</button>`; }
   const avant = o.hidden, change = poses.over !== (h ? `<div>${h}</div>` : '');
   o.className = mem ? 'mem' : ''; poserHtml(o, h ? `<div>${h}</div>` : ''); o.hidden = !h; document.body.style.overflow = h ? 'hidden' : '';
@@ -336,6 +342,10 @@ for (const t of ['pointerup', 'pointercancel']) document.addEventListener(t, () 
 document.addEventListener('focusout', () => setTimeout(() => { if (attente) pousse(); }, 120));
 
 /* ---------- Actions ---------- */
+/** Les notes au crayon vues pendant cette visite ne seront plus « Nouveau » à la suivante. */
+function lireNotes() {
+  for (const i of E.moi?.indices ?? []) if (i.notes?.length > (K.marges[i.mot]?.length ?? 0)) { K.marges[i.mot] = i.notes; noterCarnet(); }
+}
 const vider = id => { const x = $(id); if (x) x.value = ''; };
 document.addEventListener('submit', async e => {
   e.preventDefault(); const f = e.target.id, v = id => $(id)?.value.trim() ?? '';
@@ -401,7 +411,7 @@ document.addEventListener('click', async e => {
   const d = b.dataset; let haut = 0, note = false; const avant = sur; sur = null; msg = ''; $('#bulle').hidden = true;
   // Premier appui : le bouton demande confirmation. Second appui : on agit.
   const certain = cle => { if (avant === cle) return true; sur = cle; return false; };
-  if (d.tab) { tab = d.tab; help = null; pick = null; haut = 1; }
+  if (d.tab) { if (tab === 'enq' && sub === 'ind') lireNotes(); tab = d.tab; help = null; pick = null; haut = 1; }
   else if (d.share) await agir('partager', { mot: d.share });
   else if (d.wrong) { K.wrong[d.wrong] = !K.wrong[d.wrong]; note = true; }
   else if (d.help) help = help === d.help ? null : d.help;
@@ -425,6 +435,13 @@ document.addEventListener('click', async e => {
   else if (d.mark) { const [i, v] = d.mark.split('|'); K.mark[i] = v; note = true; }
   else if (d.acc) pick = d.acc;
   else if (d.phrase) $('#i-ctexte').value = d.phrase;
+  else if (d.objet) await agir('objetLu', { i: +d.objet });
+  else if (d.montre) await agir('objetLu', { i: +d.montre, montre: true });
+  else if (d.montrer) { const q = $(`#i-montre-${d.montrer}`).value; if (q) await agir('montrer', { i: +d.montrer, qui: q }); else msg = 'Choisis à qui le montrer.'; }
+  else if (d.coup) {
+    const c = $(`#i-c-${d.coup}`).value, q = $(`#i-q-${d.coup}`).value;
+    if (!c || !q) msg = 'Fais les deux choix.'; else await agir('saboter', d.coup === 'note' ? { coup: 'note', mot: c, nom: q } : { coup: d.coup, n: +c, qui: q });
+  }
   else if (d.lettre) await agir('lettreLue', { i: +d.lettre });
   else if (d.face) await agir('face', { qui: d.face });
   else if (d.nonface) await agir('refuserFace', { qui: d.nonface });
@@ -457,7 +474,7 @@ document.addEventListener('click', async e => {
   if (note) noterCarnet();
   draw(haut); msg = '';
 });
-setInterval(() => { if ((E?.moi?.mot?.etat === 'encours' && tab === 'mis') || (E?.mode === 'amnesie' && [E.moi?.saisie, E.moi?.nomApres, E.moi?.faceApres, E.moi?.corbeau?.reste].some(f => f > Date.now()))) pousse(); }, 20_000);
+setInterval(() => { if ((E?.moi?.mot?.etat === 'encours' && tab === 'mis') || (E?.mode === 'amnesie' && [E.moi?.saisie, E.moi?.nomApres, E.moi?.faceApres, E.moi?.corbeau?.reste, E.moi?.sabotage?.reste].some(f => f > Date.now()))) pousse(); }, 20_000);
 
 /* ---------- Départ ---------- */
 draw();
