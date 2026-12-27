@@ -2,11 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as jeu from '../serveur/partie.js';
-import { verifier } from '../serveur/scenario.js';
+import { verifier, verites } from '../serveur/scenario.js';
 
-const histoire = JSON.parse(fs.readFileSync(new URL('../scenarios/belvedere/scenario.json', import.meta.url)));
+const scenario = JSON.parse(fs.readFileSync(new URL('../scenarios/belvedere/scenario.json', import.meta.url)));
+const VERITES = verites(scenario);
+// Les règles se testent sur la première vérité, les fuites sur toutes.
+const histoire = VERITES[0];
 const T = 1_800_000_000_000;
-const lancer = n => {
+const lancer = (n, histoire = VERITES[0]) => {
   const P = jeu.creer({ code: 'ABCDE', scenario: 'belvedere', histoire, t: T });
   for (let i = 0; i < n; i++) jeu.rejoindre(P, { id: `m${i}`, nom: `Joueur ${i}`, orga: i === 0 }, T);
   jeu.agir(P, 'm0', { type: 'lancer' }, T);
@@ -19,6 +22,7 @@ const refuse = f => assert.throws(f, jeu.Refus);
 
 /** Tous les textes que ce joueur ne doit pas recevoir à cet instant. */
 function interdits(P, m) {
+  const { histoire } = P;
   const v = jeu.vue(P, m.id, { t: T }), k = new Set((v.moi?.indices ?? []).map(i => i.mot)), out = [];
   for (const c of histoire.personnages) {
     if (c.id !== m.perso) out.push(c.secret, c.nuit, c.bio, c.jeu, c.montrer, ...Object.values(c.relations), ...c.missions, ...c.souvenirs.map(s => s.texte), JSON.stringify(c.motDePasse), JSON.stringify(c.mot));
@@ -27,6 +31,8 @@ function interdits(P, m) {
   }
   for (const i of histoire.indices) if (!k.has(i.mot)) out.push(i.texte, JSON.stringify(i.mot));
   if (!v.fin) out.push(...histoire.denouement, '"coupables"');
+  // Ni l'existence des autres vérités, ni leur contenu propre.
+  out.push('"versions"', ...VERITES.filter(h => h.denouement !== histoire.denouement).flatMap(h => [...h.denouement, ...h.personnages.flatMap(c => c.souvenirs.map(s => s.texte)), ...h.indices.map(i => i.texte)]).filter(x => !JSON.stringify(histoire).includes(JSON.stringify(x))));
   // Une phrase voulue identique chez deux personnages (la main gauche d'Ada et de Basile) n'est pas une fuite.
   const mien = Object.values(histoire.personnages.find(c => c.id === m.perso) ?? {});
   return out.filter(x => !mien.includes(x));
@@ -34,19 +40,47 @@ function interdits(P, m) {
 const etanche = P => { for (const m of P.membres) { const s = JSON.stringify(jeu.vue(P, m.id, { t: T })); for (const x of interdits(P, m)) assert.ok(!s.includes(x.startsWith('"') ? x : JSON.stringify(x).slice(1, -1)), `${m.perso ?? 'organisateur'} reçoit : ${x}`); } };
 
 test('le scénario d\'exemple est valide, un scénario fautif est refusé', () => {
+  assert.deepEqual(verifier(scenario), { erreurs: [], avis: [] });
+  assert.equal(VERITES.length, 2);
+  // Une histoire à une seule vérité s'écrit sans « versions ».
   assert.deepEqual(verifier(histoire), { erreurs: [], avis: [] });
+  assert.deepEqual(verites(histoire), [histoire]);
   const s = structuredClone(histoire); s.coupables = ['personne']; s.personnages[0].souvenirs[0].besoin = ['RIEN'];
   assert.equal(verifier(s).erreurs.length, 2);
 });
 
-test('aucun secret ne sort, à chaque moment de la partie', () => {
-  const P = lancer(8); etanche(P);
+test('une version qui trahirait le tirage est refusée', () => {
+  const avec = f => { const s = structuredClone(scenario); f(s); return verifier(s).erreurs; };
+  for (const f of [
+    s => { s.versions.pop(); }, s => { s.versions = {}; }, s => { s.versions[1].id = s.versions[0].id; }, s => { s.coupables = ['basile']; },
+    s => { s.versions[1].intro = 'Autre'; }, s => { s.versions[1].personnages.basile.secret = 'Autre'; }, s => { s.versions[1].indices.SONATE.mot = 'AUTRE'; },
+    s => { s.versions[1].indices.INCONNU = { titre: 'a', texte: 'b' }; }, s => { s.versions[1].personnages.marius.souvenirs = []; },
+    s => { s.versions[1].personnages.theo = { relais: { besoin: [], texte: 'x' } }; }, s => { delete s.versions[1].indices.SONATE; }, s => { s.versions[1].coupables = ['theo']; },
+  ]) assert.ok(avec(f).length, String(f));
+  const s = structuredClone(scenario); s.versions[1].personnages.solene.souvenirs[1].besoin = [];
+  assert.match(verifier(s).avis.join(), /dès le lancement.*même moment/);
+});
+
+test('au lancement, toutes les vérités envoient exactement la même chose', () => {
+  const vues = VERITES.map(h => {
+    const P = lancer(10, h); P.membres.forEach((m, i) => { m.perso = h.personnages[i].id; });
+    jeu.agir(P, 'm3', { type: 'pause', on: true }, T);
+    return P.membres.map(m => JSON.stringify(jeu.vue(P, m.id, { t: T })));
+  });
+  for (const v of vues) assert.deepEqual(v, vues[0]);
+});
+
+for (const [n, h] of VERITES.entries()) test(`vérité ${n + 1} : aucun secret ne sort, et l'enquête se résout`, () => {
+  const P = lancer(h.personnages.length, h), coupable = h.coupables[0]; etanche(P);
   fait(P, 'ada', { type: 'indice', mot: 'verglas' });
   fait(P, 'victor', { type: 'pause', on: true }); etanche(P);
-  fait(P, 'ada', { type: 'proposer', qui: 'solene' }); fait(P, 'solene', { type: 'accepter', qui: 'ada' }); etanche(P);
-  fait(P, 'solene', { type: 'indice', mot: 'SONATE' }); fait(P, 'solene', { type: 'partager', mot: 'SONATE' }); etanche(P);
-  fait(P, 'ada', { type: 'accuser', qui: 'basile' }); jeu.agir(P, 'm0', { type: 'denouement' }); etanche(P);
-  assert.ok(vue(P, 'ada').fin); assert.equal(vue(P, 'irene').fin, undefined);
+  fait(P, 'ada', { type: 'proposer', qui: 'irene' }); fait(P, 'irene', { type: 'accepter', qui: 'ada' }); etanche(P);
+  fait(P, 'irene', { type: 'indice', mot: 'SONATE' }); fait(P, 'irene', { type: 'partager', mot: 'SONATE' }); etanche(P);
+  for (const i of h.indices) { jeu.agir(P, 'm0', { type: 'reveler' }, T); etanche(P); if (P.partages.length === h.indices.length) break; }
+  for (const c of h.personnages) assert.equal(vue(P, c.id).moi.manque, false);
+  assert.deepEqual(h.personnages.filter(c => vue(P, c.id).moi.souvenirs.some(s => s.coupable)).map(c => c.id), h.coupables);
+  fait(P, 'ada', { type: 'accuser', qui: coupable }); jeu.agir(P, 'm0', { type: 'denouement' }); etanche(P);
+  assert.deepEqual(vue(P, 'ada').fin.coupables, h.coupables); assert.equal(vue(P, 'irene').fin, undefined);
 });
 
 test('un organisateur qui ne joue pas ne voit aucun secret', () => {
@@ -64,7 +98,7 @@ test('le noyau est toujours distribué et il faut assez de joueurs', () => {
 
 test('un retardataire prend un personnage libre, jusqu\'à la limite', () => {
   const P = lancer(5);
-  for (const n of ['Tard', 'Plus tard', 'Encore']) assert.ok(jeu.rejoindre(P, { id: n, nom: n }).perso);
+  for (let n = 5; n < histoire.personnages.length; n++) assert.ok(jeu.rejoindre(P, { id: `t${n}`, nom: `Tard ${n}` }).perso);
   refuse(() => jeu.rejoindre(P, { id: 'trop', nom: 'Trop' }));
 });
 

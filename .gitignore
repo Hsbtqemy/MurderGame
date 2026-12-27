@@ -4,3 +4,4 @@ donnees/
 # Le dépôt est public : seule l'histoire d'exemple est versionnée.
 scenarios/*
 !scenarios/belvedere/
+!scenarios/refuge/

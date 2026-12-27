@@ -2,15 +2,15 @@
 // Règle d'or : vue() est la seule porte de sortie. Elle ne contient que ce que CE joueur a le droit de lire.
 import { randomInt } from 'node:crypto';
 import { normaliser } from './scenario.js';
+import { Refus, refuser, exiger, membre, noter, melanger, carnet } from './commun.js';
+import * as amnesie from './amnesie.js';
+
+export { Refus, membre };
 
 export const DELAI_MOT = 5 * 60_000;
 const DELAI_ACCES = 30 * 60_000;
-const TAILLE_CARNET = 60_000;
 
-/** Action refusée : le message est affiché tel quel au joueur. */
-export class Refus extends Error {}
-const refuser = m => { throw new Refus(m); };
-const exiger = (cond, m) => cond || refuser(m);
+const estAmnesie = P => P.histoire.mode === 'amnesie';
 
 export function creer({ code, scenario, histoire, essai = false, t = Date.now() }) {
   return { v: 1, rev: 0, code, scenario, histoire, essai: !!essai, cree: t, etape: 'salle', ouvert: false,
@@ -22,7 +22,6 @@ const persos = P => new Map(P.histoire.personnages.map(p => [p.id, p]));
 const fiche = (P, id) => P.histoire.personnages.find(p => p.id === id);
 const nomDe = (P, id) => fiche(P, id).nom;
 const indice = (P, mot) => P.histoire.indices.find(i => i.mot === mot);
-export const membre = (P, id) => P.membres.find(m => m.id === id);
 /** Joueurs ayant un personnage, dans l'ordre du scénario. */
 const table = P => P.histoire.personnages.map(c => P.membres.find(m => m.perso === c.id)).filter(Boolean);
 const tenu = (P, perso) => (typeof perso === 'string' && P.membres.find(m => m.perso === perso)) || refuser("Ce personnage n'est pas dans la partie.");
@@ -43,7 +42,6 @@ const etatJoueur = m => m.pause ? 'En pause' : !m.decouvert ? 'Découvre son rô
 const joueurs = P => P.membres.filter(m => m.joue);
 
 /* ---------- Écriture ---------- */
-const noter = (P, t, x, qui = null) => P.journal.push({ t, x, ...(qui ? { qui } : {}) });
 /** Transmet à l'allié ce que m vient de trouver, tant que m est loyal. */
 const transmettre = (P, m, mots) => {
   const a = loyalA(m); if (!a) return;
@@ -78,7 +76,8 @@ export function rejoindre(P, { id, nom, jeton = null, orga = false, joue = true,
   exiger(!joue || joueurs(P).length < P.histoire.personnages.length, 'La partie est complète.');
   const m = { id, nom, jeton, orga, joue, fictif, perso: null };
   P.membres.push(m);
-  if (joue && P.etape === 'jeu') {
+  if (joue && P.etape === 'jeu' && estAmnesie(P)) amnesie.arriver(P, m, t);
+  else if (joue && P.etape === 'jeu') {
     const libre = P.histoire.personnages.find(c => !P.membres.some(x => x.perso === c.id));
     incarner(m, libre.id);
     noter(P, t, `${libre.nom} rejoint la partie.`, libre.id);
@@ -165,9 +164,7 @@ const JOUEUR = {
   pause(P, m, a, t) { pause(P, m, !!a.on, t); },
   resumeLu(P, m) { m.resume = null; },
   carnet(P, m, a) {
-    exiger(a.carnet && typeof a.carnet === 'object' && !Array.isArray(a.carnet), 'Carnet illisible.');
-    exiger(JSON.stringify(a.carnet).length <= TAILLE_CARNET, 'Ton carnet est plein.');
-    m.carnet = a.carnet;
+    carnet(m, a);
   },
   accuser(P, m, a, t) {
     const x = tenu(P, a.qui);
@@ -184,9 +181,11 @@ const ORGA = {
     exiger(P.etape === 'salle', 'La partie est déjà lancée.');
     const js = joueurs(P), noyau = P.histoire.personnages.filter(p => p.indispensable);
     exiger(js.length >= noyau.length, `Il faut au moins ${noyau.length} joueurs.`);
-    const roles = [...noyau, ...P.histoire.personnages.filter(p => !p.indispensable)].slice(0, js.length);
-    for (let i = roles.length - 1; i > 0; i--) { const j = randomInt(i + 1); [roles[i], roles[j]] = [roles[j], roles[i]]; }
-    js.forEach((x, i) => incarner(x, roles[i].id));
+    const roles = melanger([...noyau, ...P.histoire.personnages.filter(p => !p.indispensable)].slice(0, js.length)).map(p => p.id);
+    if (estAmnesie(P)) {
+      const attendus = Number.isInteger(a.attendus) ? Math.min(Math.max(0, a.attendus), P.histoire.personnages.length - js.length) : 0;
+      amnesie.lancer(P, js, roles, attendus, t);
+    } else js.forEach((x, i) => incarner(x, roles[i]));
     P.etape = 'jeu';
     noter(P, t, 'La partie commence.');
   },
@@ -197,7 +196,7 @@ const ORGA = {
   },
   absent(P, m, a, t) {
     const x = membre(P, a.id); exiger(x?.perso, 'Joueur inconnu.');
-    pause(P, x, !!a.on, t);
+    (estAmnesie(P) ? amnesie.pause : pause)(P, x, !!a.on, t);
   },
   acces(P, m, a, t) {
     const x = membre(P, a.id); exiger(x && x !== m, 'Joueur inconnu.');
@@ -217,7 +216,7 @@ const ORGA = {
     return 'Indice révélé';
   },
   denouement(P, m, a, t) {
-    exiger(table(P).some(x => x.accuse), "Personne n'a encore accusé.");
+    exiger(P.membres.some(x => x.accuse), "Personne n'a encore accusé.");
     if (!P.ouvert) { P.ouvert = true; noter(P, t, 'Le dénouement est ouvert.'); }
   },
 };
@@ -226,9 +225,10 @@ const ORGA = {
 export function agir(P, id, a, t = Date.now()) {
   const m = membre(P, id) ?? refuser('Tu ne fais plus partie de cette partie.');
   const type = String(a?.type);
+  const orga = estAmnesie(P) ? { ...ORGA, ...amnesie.ORGA } : ORGA, joueur = estAmnesie(P) ? amnesie.JOUEUR : JOUEUR;
   let r;
-  if (Object.hasOwn(ORGA, type)) { exiger(m.orga, "Réservé à l'organisateur."); r = ORGA[type](P, m, a, t); }
-  else if (Object.hasOwn(JOUEUR, type)) { exiger(m.perso, "La partie n'est pas lancée."); r = JOUEUR[type](P, m, a, t); }
+  if (Object.hasOwn(orga, type)) { exiger(m.orga, "Réservé à l'organisateur."); r = orga[type](P, m, a, t); }
+  else if (Object.hasOwn(joueur, type)) { exiger(m.perso, "La partie n'est pas lancée."); r = joueur[type](P, m, a, t); }
   else refuser('Action inconnue.');
   return typeof r === 'string' ? { msg: r } : r ?? {};
 }
@@ -238,11 +238,13 @@ export function agir(P, id, a, t = Date.now()) {
 export function vue(P, id, { t = Date.now(), enLigne = new Set(), portrait = () => null } = {}) {
   const m = membre(P, id); if (!m) return null;
   const H = P.histoire, noyau = H.personnages.filter(p => p.indispensable).length;
-  const v = { rev: P.rev, code: P.code, titre: H.titre, question: H.question, etape: P.etape, ouvert: P.ouvert, essai: P.essai,
+  const v = { rev: P.rev, mode: H.mode ?? 'classique', code: P.code, titre: H.titre, question: H.question, etape: P.etape, ouvert: P.ouvert, essai: P.essai,
     toi: { id: m.id, nom: m.nom, orga: m.orga, joue: m.joue } };
   if (P.etape === 'salle')
     return { ...v, min: noyau, max: H.personnages.length,
       salle: P.membres.map(x => ({ id: x.id, nom: x.nom, orga: x.orga, joue: x.joue, enLigne: x.fictif || enLigne.has(x.id) })) };
+
+  if (estAmnesie(P)) return amnesie.completerVue(P, m, v, { t, enLigne });
 
   const js = table(P), cast = persos(P);
   v.consigne = H.consigne; v.depot = H.depot; v.questions = H.questions;
