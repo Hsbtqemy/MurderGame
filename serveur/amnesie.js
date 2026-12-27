@@ -9,6 +9,12 @@ const MIN = 60_000, MOTS_DEPART = 3, ESSAIS = 3, LETTRE = 140;
 export const delais = P => P.essai ? { saisie: 15_000, nom: 15_000, face: 15_000, lettre: 15_000, coup: 15_000 } : { saisie: 5 * MIN, nom: 10 * MIN, face: 10 * MIN, lettre: 10 * MIN, coup: 10 * MIN };
 const attente = ms => ms > MIN ? `${Math.ceil(ms / MIN)} min` : `${Math.ceil(ms / 1000)} s`;
 
+/* ---------- Soirée en scènes ----------
+   P.scenes n'existe que si l'organisateur a choisi ce déroulé. Pendant un entracte, l'heure du jeu s'arrête : toutes les attentes se figent. */
+const entracte = P => !!P.scenes && !P.scenes.active;
+const ici = (P, t) => entracte(P) ? Math.min(t, P.scenes.depuis) : t;
+const horsEntracte = P => exiger(!entracte(P), "C'est l'entracte. Attends la prochaine scène.");
+
 /** « L'Étoiles » et « etoile » sont le même mot. */
 export const cleMot = v => normaliser(v).replace(/^(?:(?:LE|LA|LES|UN|UNE|DES|DU)\s+|[LD]['’]\s*)/, '').replace(/[^A-Z0-9]/g, '').replace(/(.{2})[SX]$/, '$1');
 
@@ -136,8 +142,9 @@ const reveiller = (P, m, perso) => Object.assign(m, { perso, decouvert: false, p
   identite: Object.fromEntries(fiche(P, perso).identite.map(s => [s.id, { crans: 0, faux: null, entendus: [] }])),
   impressions: [], face: null, refus: [], faces: {}, faceApres: 0, allies: {}, offres: [], accuse: null, accuseMort: null, accuseCorbeau: null, lettreApres: 0, poche: null, derniereCible: null, pourquoi: '', carnet: null });
 
-export function lancer(P, joueurs, roles, attendus, t) {
+export function lancer(P, joueurs, roles, attendus, t, scenes = false) {
   const H = P.histoire;
+  if (scenes) P.scenes = { n: 1, active: true, depuis: t };
   P.roles = [...roles, ...H.personnages.map(p => p.id).filter(id => !roles.includes(id)).slice(0, attendus)];
   const tous = [...H.personnages, H.mort, ...H.absents].map(x => x.id), cites = new Set(JSON.stringify(H).match(/\{(?:tic|objet):[a-z0-9-]+\}/g)?.map(x => x.slice(x.indexOf(':') + 1, -1)) ?? []);
   // Les joués d'abord, puis ceux dont un texte cite le tic ou l'objet : le vérificateur garantit qu'il y en a assez.
@@ -186,7 +193,7 @@ const preciser = (P, m, i, crans) => {
 export const JOUEUR = {
   decouvert(P, m) { m.decouvert = true; },
   entendre(P, m, a, t) {
-    exiger(t >= m.saisieApres, `Trop d'essais sans effet. Réessaie dans ${attente(m.saisieApres - t)}.`);
+    exiger(ici(P, t) >= m.saisieApres, `Trop d'essais sans effet. Réessaie dans ${attente(m.saisieApres - ici(P, t))}.`);
     const cle = cleMot(a.mot); exiger(cle, 'Écris le mot entendu.');
     const x = tenu(P, a.qui); exiger(x !== m, 'Choisis la personne qui a dit ce mot.');
     const ss = fiche(P, m.perso).identite, porte = x.mots.some(y => cleMot(y) === cle);
@@ -212,47 +219,47 @@ export const JOUEUR = {
       return 'Une image change.';
     }
     const proche = touches.length || ss.some(s => (P.histoire.themes[s.theme] ?? []).some(y => cleMot(y) === cle));
-    if (++m.echecs >= ESSAIS) { m.echecs = 0; m.saisieApres = t + delais(P).saisie; }
+    if (++m.echecs >= ESSAIS) { m.echecs = 0; m.saisieApres = ici(P, t) + delais(P).saisie; }
     return proche ? "C'est proche." : 'Rien ne vient.';
   },
   nommer(P, m, a, t) {
     exiger(!m.nomTrouve, 'Tu connais déjà ton nom.');
     exiger(peutNommer(m), 'Tu ne te souviens pas encore assez.');
-    exiger(t >= m.nomApres, `Réessaie dans ${attente(m.nomApres - t)}.`);
+    exiger(ici(P, t) >= m.nomApres, `Réessaie dans ${attente(m.nomApres - ici(P, t))}.`);
     exiger(a.nom === null || liste(P).includes(a.nom), 'Choisis un nom.');
-    if (a.nom !== nomJuste(fiche(P, m.perso))) { m.nomApres = t + delais(P).nom; return "Non. Ce n'est pas toi."; }
+    if (a.nom !== nomJuste(fiche(P, m.perso))) { m.nomApres = ici(P, t) + delais(P).nom; return "Non. Ce n'est pas toi."; }
     m.nomTrouve = true; fouiller(m);
     return 'Oui. Tout te revient.';
   },
   face(P, m, a, t) {
     const x = tenu(P, a.qui); exiger(x !== m, 'Choisis quelqu\'un d\'autre.');
     exiger(!m.faces[x.id], 'Vous avez déjà eu votre face-à-face.');
-    exiger(t >= m.faceApres, `Prochain face-à-face dans ${attente(m.faceApres - t)}.`);
+    exiger(ici(P, t) >= m.faceApres, `Prochain face-à-face dans ${attente(m.faceApres - ici(P, t))}.`);
     if (x.face !== m.id) { m.face = x.id; m.refus = m.refus.filter(i => i !== x.id); return; }
-    exiger(t >= x.faceApres, `${x.nom} doit encore attendre ${attente(x.faceApres - t)}.`);
+    exiger(ici(P, t) >= x.faceApres, `${x.nom} doit encore attendre ${attente(x.faceApres - ici(P, t))}.`);
     const r = lien(P, m.perso, x.perso) ? 'lien' : 'rien';
-    for (const [p, q] of [[m, x], [x, m]]) { p.face = null; p.faces[q.id] = r; p.faceApres = t + delais(P).face; fouiller(p); }
+    for (const [p, q] of [[m, x], [x, m]]) { p.face = null; p.faces[q.id] = r; p.faceApres = ici(P, t) + delais(P).face; fouiller(p); }
     return r === 'lien' ? 'Une scène te revient.' : 'Rien ne vient.';
   },
   refuserFace(P, m, a) { const x = tenu(P, a.qui); if (x.face === m.id) { x.face = null; if (!x.refus.includes(m.id)) x.refus.push(m.id); } },
   /** Le corbeau écrit à un nom. La réponse est la même pour un joueur, le mort ou un absent. */
   corbeau(P, m, a, t) {
-    exiger(estCorbeau(P, m) && m.nomTrouve, 'Action inconnue.');
+    exiger(estCorbeau(P, m) && m.nomTrouve, 'Action inconnue.'); horsEntracte(P);
     const nom = fiche(P, m.perso).nom, texte = String(a.texte ?? '').trim();
     exiger(a.nom !== nom && liste(P).includes(a.nom), 'Choisis un nom.');
     exiger(texte, 'Écris ton message.'); exiger(texte.length <= LETTRE, `${LETTRE} caractères au plus.`);
-    exiger(t >= m.lettreApres, `Prochain message dans ${attente(m.lettreApres - t)}.`);
+    exiger(ici(P, t) >= m.lettreApres, `Prochain message dans ${attente(m.lettreApres - ici(P, t))}.`);
     exiger(P.lettres.at(-1)?.a !== a.nom, 'Pas deux fois de suite au même nom.');
     // Le coupable et le corbeau peuvent être la même personne : lettres et coups partagent la même attente.
-    P.lettres.push({ a: a.nom, texte, t, lu: false }); m.lettreApres = t + delais(P).lettre;
+    P.lettres.push({ a: a.nom, texte, t, lu: false }); m.lettreApres = ici(P, t) + delais(P).lettre;
     return 'Message parti.';
   },
   lettreLue(P, m, a) { const l = Number.isInteger(a.i) && lettresDe(P, m)[a.i]; if (l) l.lu = true; },
   /** Un coup du coupable. La réponse ne dit jamais si la cible y était sensible. */
   saboter(P, m, a, t) {
-    const S = P.histoire.sabotage, H = P.histoire; exiger(S && saitCoupable(P, m), 'Action inconnue.');
+    const S = P.histoire.sabotage, H = P.histoire; exiger(S && saitCoupable(P, m), 'Action inconnue.'); horsEntracte(P);
     exiger(Object.hasOwn(STADES, a.coup) && avancee(P) >= STADES[a.coup], 'Trop tôt pour ce coup.');
-    exiger(t >= m.lettreApres, `Prochain coup dans ${attente(m.lettreApres - t)}.`);
+    exiger(ici(P, t) >= m.lettreApres, `Prochain coup dans ${attente(m.lettreApres - ici(P, t))}.`);
     const c = { type: a.coup, par: m.id, t };
     if (a.coup === 'note') {
       exiger(connus(P, m).includes(a.mot), 'Choisis une carte que tu connais.'); exiger(liste(P).includes(a.nom), 'Choisis un nom.');
@@ -265,7 +272,7 @@ export const JOUEUR = {
       if (a.coup === 'image') poche(x).leurre = a.n; else poche(x).file.push({ n: a.n });
       m.derniereCible = x.id; Object.assign(c, { qui: x.id, n: a.n });
     }
-    P.coups.push(c); m.lettreApres = t + delais(P).coup;
+    P.coups.push(c); m.lettreApres = ici(P, t) + delais(P).coup;
     return "C'est fait.";
   },
   /** Montre un objet à quelqu'un, sans l'idée qui va avec. i = -1 : l'objet de départ. */
@@ -329,6 +336,19 @@ export const JOUEUR = {
 const peutNommer = m => { const l = Object.values(m.identite); return l.some(net) && l.every(i => i.crans > 0 || i.faux); };
 
 export const ORGA = {
+  /** Termine la scène en cours, ou lance la suivante. */
+  scene(P, m, a, t) {
+    const s = P.scenes ?? refuser('Cette partie se joue en continu.');
+    exiger(typeof a.on === 'boolean', 'Action inconnue.');
+    if (s.active === a.on) return; // deux appuis de suite
+    if (a.on) {
+      // Les attentes reprennent là où elles s'étaient arrêtées.
+      for (const x of table(P)) for (const c of ['saisieApres', 'nomApres', 'faceApres', 'lettreApres']) if (x[c] > s.depuis) x[c] += t - s.depuis;
+      s.n++;
+    }
+    s.active = a.on; s.depuis = t;
+    noter(P, t, a.on ? `La scène ${s.n} commence.` : `Fin de la scène ${s.n}. Entracte.`);
+  },
   /** Débloque un joueur sans rien montrer à l'organisateur : même réponse qu'il reste ou non quelque chose à retrouver. */
   aider(P, m, a, t) {
     const x = tenu(P, a.id), i = Object.values(x.identite).filter(i => !net(i)).sort((a, b) => b.crans - a.crans)[0];
@@ -346,7 +366,8 @@ const corbeauFin = (P, js) => {
 
 /* ---------- Ce que voit un joueur ---------- */
 export function completerVue(P, m, v, { t, enLigne }) {
-  const H = P.histoire, js = table(P), T = x => texteDe(P, x), reste = d => Math.max(0, d - t);
+  const H = P.histoire, js = table(P), T = x => texteDe(P, x), reste = d => Math.max(0, d - ici(P, t));
+  v.scene = P.scenes ? { n: P.scenes.n, active: P.scenes.active, depuis: P.scenes.depuis } : null;
   // Ordre d'arrivée des joueurs : l'ordre du scénario donnerait les identités.
   v.depot = H.depot; v.questions = H.questions; v.reveil = H.reveil; v.liste = liste(P); v.avecCorbeau = !!P.corbeau;
   v.table = js.map(x => ({ id: x.id, nom: x.nom, etat: etatJoueur(x), pause: x.pause }));

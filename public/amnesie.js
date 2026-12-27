@@ -1,7 +1,9 @@
 // Écrans propres au mode amnésie. Tout ce qui est commun (carnet, indices, dénouement) reste dans app.js.
-export function amnesie({ E, K, choix, cles, esc, s, nom, face, autres, avis, chk, erreur, journal, dossier, confirmer, hd, fin, P }) {
+export function amnesie({ E, K, choix, cles, esc, s, nom, face, autres, avis, chk, erreur, journal, dossier, confirmer, hd, heure, fin, P }) {
   const HORS = 'Je ne suis pas sur la liste';
-  const attend = f => f > Date.now() ? Math.ceil((f - Date.now()) / 60_000) : 0;
+  const entracte = () => !!E().scene && !E().scene.active;
+  // Pendant l'entracte, les attentes sont figées à leur valeur de réception.
+  const attend = f => { const d = f - (entracte() ? E().recu : Date.now()); return d > 0 ? Math.ceil(d / 60_000) : 0; };
   const options = (l, choisi) => l.map(n => `<option value="${esc(n)}" ${n === choisi ? 'selected' : ''}>${esc(n)}</option>`).join('');
   const personnes = () => autres().map(p => `<option value="${p.id}">${esc(p.nom)}</option>`).join('');
   const mots = m => `<ul class="mots">${m.mots.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
@@ -41,7 +43,7 @@ export function amnesie({ E, K, choix, cles, esc, s, nom, face, autres, avis, ch
     const c = m.corbeau; if (!c) return '';
     const n = attend(c.reste), dernier = c.envoyees.at(-1)?.a;
     return `<h3 style="margin-top:20px">Tu es le corbeau</h3><p>${esc(c.fiche)}</p>
-    ${n ? `<div class="hole">Prochain message dans ${n} min</div>` : `<form id="f-corbeau" class="paper"><label for="i-cnom">À qui ?</label><select id="i-cnom" data-garde><option value="">Choisis un nom</option>${options(c.noms.map(x => x.nom).filter(x => x !== dernier))}</select>
+    ${entracte() ? '<div class="hole">Tu pourras écrire à la prochaine scène</div>' : n ? `<div class="hole">Prochain message dans ${n} min</div>` : `<form id="f-corbeau" class="paper"><label for="i-cnom">À qui ?</label><select id="i-cnom" data-garde><option value="">Choisis un nom</option>${options(c.noms.map(x => x.nom).filter(x => x !== dernier))}</select>
     <label for="i-ctexte" style="margin-top:12px">Ton message</label><textarea id="i-ctexte" rows="3" maxlength="140" data-garde></textarea><div class="chips" role="group" aria-label="Messages prêts">${c.phrases.map(x => `<button type="button" data-phrase="${esc(x)}">${esc(x)}</button>`).join('')}</div><button>Envoyer sans signer</button></form>`}
     <ul>${m.missions.map((x, i) => x.corbeau ? chk('miss', i, x.texte, x.fait) : '').join('')}</ul>
     <details id="d-rumeurs"><summary>Les rumeurs</summary>${c.noms.map(x => `<p><b>${esc(x.nom)}</b><br>${esc(x.rumeur)}</p>`).join('')}</details>
@@ -59,7 +61,7 @@ export function amnesie({ E, K, choix, cles, esc, s, nom, face, autres, avis, ch
     const choix = (id, titre, l) => `<select id="${id}" data-garde aria-label="${titre}" style="margin-bottom:8px"><option value="">${titre}</option>${l}</select>`;
     const liste = l => l.map(x => `<option value="${x.n}">${esc(x.texte)}</option>`).join('');
     const coup = (type, titre, corps, bouton) => `<div class="paper"><h3>${titre}</h3>${c.stades[type] ? `${corps}<button class="line" data-coup="${type}">${bouton}</button>` : '<p>Quand le dossier commun sera plus fourni</p>'}</div>`;
-    return `<h3 style="margin-top:20px">Brouille les pistes</h3>${n ? `<div class="hole">Prochain coup dans ${n} min</div>` :
+    return `<h3 style="margin-top:20px">Brouille les pistes</h3>${entracte() ? '<div class="hole">Tu pourras agir à la prochaine scène</div>' : n ? `<div class="hole">Prochain coup dans ${n} min</div>` :
       coup('image', 'Souffler un faux souvenir', choix('i-c-image', 'Quelle image ?', liste(c.images)) + choix('i-q-image', 'À qui ?', cibles), 'Souffler')
       + coup('objet', 'Glisser un objet dans une poche', choix('i-c-objet', 'Quel objet ?', liste(c.objets)) + choix('i-q-objet', 'À qui ?', cibles), 'Glisser')
       + coup('note', 'Écrire sur une carte', choix('i-c-note', 'Quelle carte ?', c.cartes.map(x => `<option value="${esc(x)}">${esc(m.indices.find(i => i.mot === x).titre)}</option>`).join('')) + choix('i-q-note', 'Demandez à…', options(E().liste)), 'Griffonner')}`;
@@ -112,6 +114,7 @@ export function amnesie({ E, K, choix, cles, esc, s, nom, face, autres, avis, ch
     orga: () => {
       const e = E(), o = e.orga;
       return `<h1 style="margin:24px 0 8px">Organisation</h1><p class="soft">Code ${e.code}</p><button class="ice" id="b-inviter" style="width:100%">Inviter un retardataire</button>${erreur()}
+      ${e.scene ? `<h2>${e.scene.active ? `Scène ${e.scene.n}` : 'Entracte'}</h2><p class="stat">Depuis ${heure(e.scene.depuis)}</p><button class="go" id="b-scene">${e.scene.active ? 'Terminer la scène' : `Lancer la scène ${e.scene.n + 1}`}</button>` : ''}
       <h2>Les joueurs</h2>${o.membres.filter(m => m.joue || m.id !== e.toi.id).map(m => `<div class="pers">${P(m.id) ? face(m.id) : '<span class="face"></span>'}<div><h3>${esc(m.nom)}</h3><p>${m.etat}${m.accuse ? ', a accusé' : ''}${m.enLigne ? '' : ', déconnecté'}</p></div>
         <div class="full row">${m.joue && m.id !== e.toi.id ? `<button style="flex:1" data-abs="${m.id}">${m.pause ? 'De retour' : 'Absent'}</button>` : ''}${m.id === e.toi.id ? '' : e.essai && m.enLigne && m.joue ? `<a class="btn" style="flex:1" href="/p/${e.code}?comme=${m.id}" target="_blank">Son téléphone</a>` : `<button class="line" style="flex:1" data-acces="${m.id}">Nouveau téléphone</button>`}</div>
         ${m.joue ? `<button class="line full" data-aider="${m.id}">${confirmer('a' + m.id, 'Envoyer un souvenir', 'Confirmer l\'envoi')}</button>` : ''}

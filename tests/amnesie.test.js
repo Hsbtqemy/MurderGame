@@ -283,3 +283,25 @@ test('seul le propriétaire reconnaît un objet qu\'on lui montre', () => {
   const r = fait(P, a, { type: 'montrer', i, qui: b.id }); assert.equal(fait(P, a, { type: 'montrer', i, qui: autre.id }), r);
   assert.equal(vue(P, b).moi.montres[0].texte, 'mien-pa'); assert.equal(vue(P, autre).moi.montres[0].texte, null); etanche(P);
 });
+
+test('en scènes, l\'entracte fige les attentes et bloque lettres et coups', () => {
+  const P = jeu.creer({ code: 'ABCDE', scenario: 'x', histoire: synthese(10), t: T }), min = n => T + n * 60_000;
+  for (let i = 0; i < 10; i++) jeu.rejoindre(P, { id: `m${i}`, nom: `Joueur ${i}`, orga: i === 0 }, T);
+  const [o] = P.membres; jeu.agir(P, 'm0', { type: 'lancer', scenes: true }, T);
+  const c = P.membres.find(m => m.perso === P.corbeau), k = P.membres.find(m => m.perso === 'pa'), x = P.membres.find(m => m !== c && m !== k);
+  for (const m of new Set([c, k])) { for (const i of Object.values(m.identite)) i.crans = 3; fait(P, m, { type: 'nommer', nom: leNom(P, m) }); }
+  fait(P, k, { type: 'indice', mot: 'CARTE' }); fait(P, k, { type: 'lu', id: 's-pa' });
+  for (let i = 0; i < 3; i++) fait(P, x, { type: 'entendre', mot: 'girafe', qui: c.id });
+  assert.equal(vue(P, x, min(2)).moi.saisie, 180_000);
+  refuse(() => fait(P, P.membres[1], { type: 'scene', on: false }, min(2))); fait(P, o, { type: 'scene', on: false }, min(2));
+  assert.deepEqual(vue(P, x, min(30)).scene, { n: 1, active: false, depuis: min(2) }); assert.equal(vue(P, x, min(30)).moi.saisie, 180_000);
+  refuse(() => fait(P, x, { type: 'entendre', mot: 'girafe', qui: c.id }, min(30)), /3 min/);
+  refuse(() => fait(P, c, { type: 'corbeau', nom: 'Defunt Nom', texte: 'x' }, min(30)), /entracte/); refuse(() => fait(P, k, { type: 'saboter', coup: 'image', qui: x.id, n: 0 }, min(30)), /entracte/);
+  refuse(() => fait(P, x, { type: 'corbeau', nom: 'Defunt Nom', texte: 'x' }, min(30)), /inconnue/);
+  // Un mot entendu compte aussi pendant l'entracte, et une attente née là commence avec la scène suivante.
+  const y = P.membres.find(m => ![c, k, x].includes(m)); for (let i = 0; i < 3; i++) assert.equal(fait(P, y, { type: 'entendre', mot: 'girafe', qui: x.id }, min(30)), 'Rien ne vient.');
+  fait(P, o, { type: 'scene', on: true }, min(32)); fait(P, o, { type: 'scene', on: true }, min(33)); assert.equal(vue(P, x, min(32)).scene.n, 2);
+  assert.equal(vue(P, x, min(33)).moi.saisie, 120_000); assert.equal(vue(P, y, min(33)).moi.saisie, 240_000);
+  assert.equal(fait(P, x, { type: 'entendre', mot: 'girafe', qui: c.id }, min(35)), 'Rien ne vient.'); fait(P, c, { type: 'corbeau', nom: 'Defunt Nom', texte: 'x' }, min(35)); etanche(P);
+  const Q = lancer(synthese(10), 10); assert.equal(vue(Q, Q.membres[0]).scene, null); refuse(() => fait(Q, Q.membres[0], { type: 'scene', on: false }), /continu/);
+});

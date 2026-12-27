@@ -184,7 +184,7 @@ const ORGA = {
     const roles = melanger([...noyau, ...P.histoire.personnages.filter(p => !p.indispensable)].slice(0, js.length)).map(p => p.id);
     if (estAmnesie(P)) {
       const attendus = Number.isInteger(a.attendus) ? Math.min(Math.max(0, a.attendus), P.histoire.personnages.length - js.length) : 0;
-      amnesie.lancer(P, js, roles, attendus, t);
+      amnesie.lancer(P, js, roles, attendus, t, a.scenes === true);
     } else js.forEach((x, i) => incarner(x, roles[i]));
     P.etape = 'jeu';
     noter(P, t, 'La partie commence.');
