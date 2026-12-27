@@ -55,6 +55,7 @@ sudo certbot --nginx -d jeu.example.fr
 ```
 
 - **Mettre à jour** : `git pull && docker compose up -d --build`. Les parties en cours reprennent.
+- **Jouer en scènes** (mode amnésie) : choisis « En scènes » dans « Déroulé » avant de lancer. Tu termines chaque scène et lances la suivante depuis « Organiser ». Pendant l'entracte, les attentes sont figées, et les lettres du corbeau et les coups du coupable sont bloqués.
 - **Installer une histoire scellée** : sur la page d'accueil, « Créer une partie » puis « Installer une histoire ». Il faut `CLE_ORGA`. L'histoire s'installe sans se montrer. Une fois une partie créée, son texte est en clair dans `donnees/parties/` : n'ouvre pas ces fichiers si tu joues.
 - **Clé du serveur** : `donnees/sceau.json` ouvre les histoires scellées. Ne la partage pas, et garde-la avec tes sauvegardes.
 - **Ajouter une histoire** : la copier dans `donnees/scenarios/`, puis `docker compose restart`. Une partie garde l'histoire telle qu'elle était à sa création.

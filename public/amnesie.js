@@ -1,7 +1,9 @@
 // Écrans propres au mode amnésie. Tout ce qui est commun (carnet, indices, dénouement) reste dans app.js.
-export function amnesie({ E, K, choix, cles, esc, s, nom, face, autres, avis, chk, erreur, journal, dossier, confirmer, hd, fin, P }) {
+export function amnesie({ E, K, choix, cles, esc, s, nom, face, autres, avis, chk, erreur, journal, dossier, confirmer, hd, heure, fin, P }) {
   const HORS = 'Je ne suis pas sur la liste';
-  const attend = f => f > Date.now() ? Math.ceil((f - Date.now()) / 60_000) : 0;
+  const entracte = () => !!E().scene && !E().scene.active;
+  // Pendant l'entracte, les attentes sont figées à leur valeur de réception.
+  const attend = f => { const d = f - (entracte() ? E().recu : Date.now()); return d > 0 ? Math.ceil(d / 60_000) : 0; };
   const options = (l, choisi) => l.map(n => `<option value="${esc(n)}" ${n === choisi ? 'selected' : ''}>${esc(n)}</option>`).join('');
   const personnes = () => autres().map(p => `<option value="${p.id}">${esc(p.nom)}</option>`).join('');
   const mots = m => `<ul class="mots">${m.mots.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
@@ -9,14 +11,21 @@ export function amnesie({ E, K, choix, cles, esc, s, nom, face, autres, avis, ch
   const hypothese = i => `<label for="hypo-${i}">C'est peut-être</label><select id="hypo-${i}" data-hypo="${i}" style="margin-bottom:12px"><option value="">Je ne sais pas</option>${options([...E().liste, 'Hors liste'], K().noms[i])}</select>`;
 
   const WIZ = [
-    () => `<h1>Qui es-tu ?</h1><p>${esc(E().reveil)}</p><p>À lire seul.</p>`,
+    m => `${silhouette(m.genre)}<h1>Qui es-tu ?</h1><p>${esc(E().reveil)}</p><p>À lire seul.</p>`,
     m => `<h1>Dans ta poche</h1><p>${esc(m.objet)}</p><h3>Ton tic</h3><p>${esc(m.tic)}</p><p>Joue-le sans en parler.</p>`,
     m => `<h1>Une image floue</h1><p>${esc(m.image)}</p>`,
     m => `<h1>Tes trois mots</h1>${mots(m)}<p>Glisse-les dans la conversation. Ils peuvent réveiller quelqu'un.</p>`,
-    () => `<h1>Écoute les autres</h1><p>Un mot te trouble ? Entre-le avec le nom de la personne qui l'a dit. Un souvenir peut remonter.</p>`,
+    () => `<h1>Écoute les autres</h1><p>Un mot te trouble ? Entre-le avec le nom de la personne qui l'a dit. Un souvenir peut remonter, ou un objet au fond de ta poche.</p><p><b>Tout ce que tu trouves n'est pas vrai.</b></p>`,
     () => `<h1>Les invités</h1><p>L'un de ces noms est peut-être le tien.</p><p>${E().liste.map(esc).join('<br>')}</p>`,
-    () => `<h1>${esc(E().question)}</h1><p>Retrouve ton nom, puis cherche les cartes cachées et entre leur mot.</p>`];
+    () => `<h1>${esc(E().question)}</h1><p>Retrouve ton nom, puis cherche les cartes cachées et entre leur mot.</p><p><b>Tant que l'enquête n'est pas finie, le coupable, c'est peut-être toi.</b></p>`];
 
+  const TETES = {
+    f: '<path d="M28 58q-6-40 22-40t22 40q1 9 5 13H23q4-4 5-13z"/><path d="M12 100q2-26 28-28h20q26 2 28 28z"/>',
+    m: '<path d="M31 40q0-22 19-22t19 22q0 26-19 28-19-2-19-28z"/><path d="M8 100q2-26 30-30l12 6 12-6q28 4 30 30z"/>' };
+  const QUI = { f: 'Une femme', m: 'Un homme' };
+  const silhouette = g => `<svg class="ombre" viewBox="0 0 100 100" aria-hidden="true">${TETES[g] ?? '<circle cx="50" cy="42" r="21"/><path d="M12 100q2-28 38-28t38 28z"/>'}</svg>`;
+  /** Ce que le joueur sait de lui-même. Un trait incertain porte un « ? », qu'il soit vrai ou faux. */
+  const traits = m => m.traits.length ? `<ul class="traits">${m.traits.map(x => `<li${x.texte ? '' : ' class="vide" aria-label="Encore inconnu"'}>${x.texte ? `${esc(x.texte)}${x.sur ? '' : ' ?'}` : ''}</li>`).join('')}</ul>` : '';
   const nommer = m => {
     if (!m.peutNommer) return '<div class="hole">Tu ne sais pas encore qui tu es</div>';
     const n = attend(m.nomApres);
@@ -40,23 +49,42 @@ export function amnesie({ E, K, choix, cles, esc, s, nom, face, autres, avis, ch
   const corbeau = m => {
     const c = m.corbeau; if (!c) return '';
     const n = attend(c.reste), dernier = c.envoyees.at(-1)?.a;
-    return `<h2>Tu es le corbeau</h2><p>${esc(c.fiche)}</p>
-    ${n ? `<div class="hole">Prochain message dans ${n} min</div>` : `<form id="f-corbeau" class="paper"><label for="i-cnom">À qui ?</label><select id="i-cnom" data-garde><option value="">Choisis un nom</option>${options(c.noms.map(x => x.nom).filter(x => x !== dernier))}</select>
+    return `<h3 style="margin-top:20px">Tu es le corbeau</h3><p>${esc(c.fiche)}</p>
+    ${entracte() ? '<div class="hole">Tu pourras écrire à la prochaine scène</div>' : n ? `<div class="hole">Prochain message dans ${n} min</div>` : `<form id="f-corbeau" class="paper"><label for="i-cnom">À qui ?</label><select id="i-cnom" data-garde><option value="">Choisis un nom</option>${options(c.noms.map(x => x.nom).filter(x => x !== dernier))}</select>
     <label for="i-ctexte" style="margin-top:12px">Ton message</label><textarea id="i-ctexte" rows="3" maxlength="140" data-garde></textarea><div class="chips" role="group" aria-label="Messages prêts">${c.phrases.map(x => `<button type="button" data-phrase="${esc(x)}">${esc(x)}</button>`).join('')}</div><button>Envoyer sans signer</button></form>`}
     <ul>${m.missions.map((x, i) => x.corbeau ? chk('miss', i, x.texte, x.fait) : '').join('')}</ul>
-    <details><summary>Les rumeurs</summary>${c.noms.map(x => `<p><b>${esc(x.nom)}</b><br>${esc(x.rumeur)}</p>`).join('')}</details>
-    ${c.envoyees.length ? `<details><summary>Tes messages envoyés</summary>${c.envoyees.slice().reverse().map(x => `<p><b>${esc(x.a)}</b><br>${esc(x.texte)}</p>`).join('')}</details>` : ''}`;
+    <details id="d-rumeurs"><summary>Les rumeurs</summary>${c.noms.map(x => `<p><b>${esc(x.nom)}</b><br>${esc(x.rumeur)}</p>`).join('')}</details>
+    ${c.envoyees.length ? `<details id="d-envoyes"><summary>Tes messages envoyés</summary>${c.envoyees.slice().reverse().map(x => `<p><b>${esc(x.a)}</b><br>${esc(x.texte)}</p>`).join('')}</details>` : ''}`;
+  };
+
+  /** Les objets trouvés, puis ceux qu'on nous a montrés. L'objet de départ peut aussi se montrer. */
+  const poches = m => `${hd('h2', 'poche', 'Dans tes poches')}
+    ${[{ objet: m.objet, i: -1 }, ...m.poche.map((x, i) => ({ ...x, i }))].map(x => `<div class="paper"><h3>${esc(x.objet)}</h3>${x.idee ? `<p>${esc(x.idee)}</p>` : ''}${x.doute ? `<p>${esc(x.doute)}</p>` : ''}${x.verite ? `<p><b>${esc(x.verite)}</b></p>` : ''}
+      <div class="row"><select id="i-montre-${x.i}" data-garde aria-label="Montrer à" style="flex:1 1 130px;width:auto"><option value="">Montrer à…</option>${personnes()}</select><button class="line" data-montrer="${x.i}">Montrer</button></div></div>`).join('')}
+    ${m.montres.length ? `<h3 style="margin:20px 0 8px">On t'a montré</h3>${m.montres.map(x => `<p><b>${nom(x.de)}</b> : ${esc(x.objet)}${x.texte ? `<br>${esc(x.texte)}` : ''}</p>`).join('')}` : ''}`;
+  const sabotage = m => {
+    const c = m.sabotage; if (!c) return '';
+    const n = attend(c.reste), cibles = autres().filter(p => p.id !== c.derniere).map(p => `<option value="${p.id}">${esc(p.nom)}</option>`).join('');
+    const choix = (id, titre, l) => `<select id="${id}" data-garde aria-label="${titre}" style="margin-bottom:8px"><option value="">${titre}</option>${l}</select>`;
+    const liste = l => l.map(x => `<option value="${x.n}">${esc(x.texte)}</option>`).join('');
+    const coup = (type, titre, corps, bouton) => `<div class="paper"><h3>${titre}</h3>${c.stades[type] ? `${corps}<button class="line" data-coup="${type}">${bouton}</button>` : '<p>Quand le dossier commun sera plus fourni</p>'}</div>`;
+    return `<h3 style="margin-top:20px">Brouille les pistes</h3>${entracte() ? '<div class="hole">Tu pourras agir à la prochaine scène</div>' : n ? `<div class="hole">Prochain coup dans ${n} min</div>` :
+      coup('image', 'Souffler un faux souvenir', choix('i-c-image', 'Quelle image ?', liste(c.images)) + choix('i-q-image', 'À qui ?', cibles), 'Souffler')
+      + coup('objet', 'Glisser un objet dans une poche', choix('i-c-objet', 'Quel objet ?', liste(c.objets)) + choix('i-q-objet', 'À qui ?', cibles), 'Glisser')
+      + coup('note', 'Écrire sur une carte', choix('i-c-note', 'Quelle carte ?', c.cartes.map(x => `<option value="${esc(x)}">${esc(m.indices.find(i => i.mot === x).titre)}</option>`).join('')) + choix('i-q-note', 'Demandez à…', options(E().liste)), 'Griffonner')}`;
   };
 
   const V = {
     moi: () => {
       const m = E().moi, f = m.fiche;
-      return `<h1 style="margin:24px 0 16px">${f ? esc(f.nom) : 'Qui suis-je ?'}</h1>${erreur()}
-      ${f ? `${f.surListe ? '' : '<p class="stat">Ton nom n\'est pas sur la liste</p>'}<p>${esc(f.bio)}</p><div class="paper"><h3>Ton secret</h3><p>${esc(f.secret)}</p></div>` : nommer(m)}
-      <div class="paper"><h3>Ton tic</h3><p>${esc(m.tic)}</p><h3 style="margin-top:14px">Dans ta poche</h3><p>${esc(m.objet)}</p></div>
+      return `<div class="who">${silhouette(m.genre)}<div><h1 style="font-size:34px">${f ? esc(f.nom) : 'Qui suis-je ?'}</h1>${QUI[m.genre] ? `<p>${QUI[m.genre]}</p>` : ''}</div></div>${erreur()}${traits(m)}
+      ${f ? `${f.surListe ? '' : '<p class="stat">Ton nom n\'est pas sur la liste</p>'}<p>${esc(f.bio)}</p>` : nommer(m)}
+      <div class="paper"><h3>Ton tic</h3><p>${esc(m.tic)}</p></div>
+      ${f ? `<details id="d-secret"><summary>Ton secret</summary><div class="paper"><p>${esc(f.secret)}</p></div>${sabotage(m)}${corbeau(m)}</details>` : ''}
+      ${poches(m)}
       ${f ? `<h2>Tes liens</h2>${f.liens.map(l => `<div class="pers seul"><h3>${esc(l.avec)}</h3><p>${esc(l.phrase)}</p></div>`).join('')}
-      <h2>Cette nuit-là</h2>${m.souvenirs.map(x => `<div class="paper ice-p"><h3>${esc(x.titre)}</h3><p>${esc(x.texte)}</p></div>`).join('')}${m.manque ? '<div class="hole">Souvenir manquant. Cherche des indices.</div>' : ''}
-      ${hd('h2', 'ruse', 'Tes missions')}<ul>${m.missions.map((x, i) => x.corbeau ? '' : chk('miss', i, x.texte, x.fait)).join('')}</ul>${corbeau(m)}` : ''}
+      <h2>Cette nuit-là</h2>${m.souvenirs.map(x => `<div class="paper ice-p"><h3>${esc(x.titre)}</h3><p>${esc(x.texte)}</p></div>`).join('')}${E().fin ? '' : '<div class="hole">Il te manque peut-être encore quelque chose</div>'}
+      ${hd('h2', 'ruse', 'Tes missions')}<ul>${m.missions.map((x, i) => x.corbeau ? '' : chk('miss', i, x.texte, x.fait)).join('')}</ul>` : ''}
       ${m.lettres.length ? `${hd('h2', 'corbeau', 'Lettres anonymes')}${m.lettres.slice().reverse().map(l => `<div class="paper"><p>${esc(l.texte)}</p></div>`).join('')}` : ''}
       ${alliance(m)}<button class="line" id="w-again" style="width:100%;margin-top:24px">Revoir la présentation</button>`;
     },
@@ -93,6 +121,7 @@ export function amnesie({ E, K, choix, cles, esc, s, nom, face, autres, avis, ch
     orga: () => {
       const e = E(), o = e.orga;
       return `<h1 style="margin:24px 0 8px">Organisation</h1><p class="soft">Code ${e.code}</p><button class="ice" id="b-inviter" style="width:100%">Inviter un retardataire</button>${erreur()}
+      ${e.scene ? `<h2>${e.scene.active ? `Scène ${e.scene.n}` : 'Entracte'}</h2><p class="stat">Depuis ${heure(e.scene.depuis)}</p><button class="go" id="b-scene">${e.scene.active ? 'Terminer la scène' : `Lancer la scène ${e.scene.n + 1}`}</button>` : ''}
       <h2>Les joueurs</h2>${o.membres.filter(m => m.joue || m.id !== e.toi.id).map(m => `<div class="pers">${P(m.id) ? face(m.id) : '<span class="face"></span>'}<div><h3>${esc(m.nom)}</h3><p>${m.etat}${m.accuse ? ', a accusé' : ''}${m.enLigne ? '' : ', déconnecté'}</p></div>
         <div class="full row">${m.joue && m.id !== e.toi.id ? `<button style="flex:1" data-abs="${m.id}">${m.pause ? 'De retour' : 'Absent'}</button>` : ''}${m.id === e.toi.id ? '' : e.essai && m.enLigne && m.joue ? `<a class="btn" style="flex:1" href="/p/${e.code}?comme=${m.id}" target="_blank">Son téléphone</a>` : `<button class="line" style="flex:1" data-acces="${m.id}">Nouveau téléphone</button>`}</div>
         ${m.joue ? `<button class="line full" data-aider="${m.id}">${confirmer('a' + m.id, 'Envoyer un souvenir', 'Confirmer l\'envoi')}</button>` : ''}

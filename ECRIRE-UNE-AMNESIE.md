@@ -51,7 +51,7 @@ L'app la compose : les personnages joués, le mort et des absents, par ordre alp
 
 ## Écrire pour n'importe qui
 
-Les rôles sont tirés au sort. Évite tout ce qui s'accorde avec le joueur : écris « tu arrivais » plutôt que « tu es arrivé », et « Dominique te faisait confiance » plutôt que « Dominique t'a trahi ». Donne aux personnages des prénoms mixtes, et n'utilise ni « il » ni « elle » pour eux. Le vérificateur signale les accords douteux, sans les trouver tous.
+Les rôles sont tirés au sort. Sans `genre` sur le personnage, évite tout ce qui s'accorde avec le joueur : écris « tu arrivais » plutôt que « tu es arrivé », et « Dominique te faisait confiance » plutôt que « Dominique t'a trahi ». Donne aux personnages des prénoms mixtes, et n'utilise ni « il » ni « elle » pour eux. Le vérificateur signale les accords douteux, sans les trouver tous.
 
 ## Un souvenir d'identité
 
@@ -97,6 +97,56 @@ L'app les tire au sort. Dans tous les textes, `{tic:camille}` et `{objet:camille
 - `phrase` s'ajoute à la fiche, une fois le nom retrouvé.
 - `scene` est la moitié reçue lors du face-à-face.
 - Un lien avec un personnage non joué est ignoré.
+
+## La fiche qui se remplit
+
+Au départ, la fiche montre une silhouette et deux lignes vides. Chaque souvenir y écrit un trait, qui se précise à chaque cran. Un trait incertain porte un « ? ».
+
+- `"genre": "f"` ou `"m"` sur un personnage choisit la silhouette, visible par son joueur seulement. Les textes qui lui sont adressés peuvent alors s'accorder. Mets aussi `genre` sur `mort` et `absents` : il n'est jamais montré, mais le vérificateur s'en sert pour garantir au moins trois noms de chaque genre dans la liste, à tout effectif.
+- `"fiche": ["Souvent dehors la nuit", "Montre des choses aux autres", "Guide de montagne"]` dans un souvenir d'identité : un trait par cran, sans jamais le nom.
+- `"trait"` sur chaque mot trompeur et chaque image de `sabotage` : `{ "mot": "fusée", "image": "…", "trait": "Aime les grandes fêtes" }`.
+
+Tout est facultatif, mais dès qu'un souvenir a une `fiche`, tous les autres et toutes les fausses images doivent écrire sur la fiche. Sinon, un manque trahirait lesquelles sont fausses.
+
+## Les trouvailles
+
+Facultatif. Un souvenir d'identité peut cacher un objet, trouvé au premier mot qui le touche, mot trompeur compris. Chacun doit pouvoir douter de soi.
+
+```json
+"trouvaille": {
+  "objet": "Une corde de guitare enroulée.",
+  "idee": "On peut étrangler quelqu'un avec ça.",
+  "doute": "Tu joues de la guitare. Mais pourquoi dans ta poche, cette nuit ?",
+  "verite": { "besoin": ["PIOLET"], "texte": "C'est ta corde de rechange." }
+}
+```
+
+- `idee` se lit dès la découverte et accuse plutôt le joueur.
+- `doute` s'ajoute quand il retrouve son nom. Sans lui : « Rien dans ta vie n'explique cet objet. Rien ne t'innocente non plus. »
+- `verite` est facultative : il faut son nom et les cartes de `besoin`. Elle est commune à toutes les vérités tirées, donc elle n'innocente ni n'accuse personne.
+- `"proprietaire": { "id": "sacha", "texte": "C'est ton médiator…" }` est facultatif : l'objet appartient à quelqu'un d'autre. Si on le montre à ce joueur, il lit `texte` en privé, même s'il ignore encore son nom. Celui qui montre lit toujours « Objet montré. » Mets une marque dans le nom de l'objet, comme une initiale.
+- Plusieurs personnages peuvent avoir le même objet.
+
+## Les coups du coupable
+
+Facultatif. Une fois son nom retrouvé et son souvenir `coupable` lu, le coupable peut brouiller les pistes : un coup toutes les 10 minutes, jamais deux fois de suite sur la même personne. Ses moyens suivent le nombre de cartes versées au dossier commun.
+
+| Stade | Coup | Quand la cible le voit |
+| --- | --- | --- |
+| Tout de suite | Souffler une fausse image | Au prochain vrai mot qui ne la touche pas |
+| Moitié des cartes | Glisser un objet dans une poche | Au prochain mot utile, carte, nom ou face-à-face |
+| Trois quarts des cartes | Écrire « Demandez à… » sur une carte | Tout de suite, pour tous ceux qui ont la carte |
+
+```json
+"sabotage": {
+  "images": [ { "image": "Une dispute derrière une porte.", "trait": "S'emporte facilement" } ],
+  "objets": [ { "objet": "Un bouton de manche arraché.", "idee": "Il y a eu une lutte." } ]
+}
+```
+
+- Chaque image et chaque objet sert une seule fois. Prévois-en quatre à six de chaque.
+- Pour qu'un coup ne se repère pas, l'histoire doit contenir au moins trois trouvailles sans `doute` ni `verite`, et trois mots trompeurs.
+- Une carte de `indices` peut avoir `"marge": "lou"` : elle affiche « Demandez à Lou… » toute seule aux trois quarts des cartes. Seuls un personnage indispensable, le mort ou le premier absent sont possibles.
 
 ## Le corbeau
 
