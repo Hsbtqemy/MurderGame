@@ -4,7 +4,7 @@ import { refuser, exiger, membre, noter, melanger, carnet } from './commun.js';
 import { randomInt } from 'node:crypto';
 import { normaliser } from './scenario.js';
 
-const MIN = 60_000, MOTS_DEPART = 3, ESSAIS = 3, LETTRE = 140;
+const MIN = 60_000, MOTS_DEPART = 3, ESSAIS = 3, LETTRE = 140, CHANGEMENTS = 3;
 /** Attentes imposées. Dans une partie d'essai, elles sont ramenées à 15 secondes. */
 export const delais = P => P.essai ? { saisie: 15_000, nom: 15_000, face: 15_000, lettre: 15_000, coup: 15_000 } : { saisie: 5 * MIN, nom: 10 * MIN, face: 10 * MIN, lettre: 10 * MIN, coup: 10 * MIN };
 const attente = ms => ms > MIN ? `${Math.ceil(ms / MIN)} min` : `${Math.ceil(ms / 1000)} s`;
@@ -33,7 +33,7 @@ const effet = (s, cle) => s.coeur.some(x => cleMot(x) === cle) ? 3 : s.voisins.s
 const net = i => i.crans >= 3;
 const estCorbeau = (P, m) => m.perso === P.corbeau;
 /** Les lettres reçues par ce joueur. Leur rang est propre à lui : un rang commun dirait combien d'autres en ont reçu. */
-const lettresDe = (P, m) => { const n = nomJuste(fiche(P, m.perso)); return n ? (P.lettres ?? []).filter(l => l.a === n) : []; };
+const lettresDe = (P, m) => { if (nomLibre(P)) return (m.courrier ?? []).map(c => ({ ...P.lettres[c.k], lu: c.lu })); const n = nomJuste(fiche(P, m.perso)); return n ? (P.lettres ?? []).filter(l => l.a === n) : []; };
 const saitCoupable = (P, m) => souvenirs(P, m).some(s => s.coupable && m.lus.includes(s.id));
 const missionsDe = (P, m) => {
   if (!m.nomTrouve) return [];
@@ -47,10 +47,17 @@ export function liste(P) {
   return [...inscrits, H.mort.nom, ...absents].sort((a, b) => a.localeCompare(b, 'fr'));
 }
 const nomJuste = c => c.horsListe ? null : c.nom;
+/* Avec « nomLibre », on porte le nom qu'on croit être le sien. Seuls le nom et la vie affichés en dépendent : tout le reste vient du vrai personnage,
+   et rien, ni réponse, ni score, ni commande de l'organisateur, ne dit avant le dénouement si le nom est juste. */
+const nomLibre = P => !!P.histoire.nomLibre;
+const nomPorte = (P, m) => nomLibre(P) ? m.nomPorte ?? null : nomJuste(fiche(P, m.perso));
+const vieDe = (P, nom) => nom === null ? P.histoire.bioHorsListe : [...P.histoire.personnages, P.histoire.mort, ...P.histoire.absents].find(x => x.nom === nom).bio;
+/** Le premier à prendre un nom reçoit les lettres qui attendaient ce nom. */
+const releverCourrier = (P, m) => (P.lettres ?? []).forEach((l, k) => { if (l.a === m.nomPorte && !l.remise) { l.remise = true; m.courrier.push({ k, lu: false }); } });
 const texteDe = (P, x) => String(x).replace(/\{(tic|objet):([a-z0-9-]+)\}/g, (_, quoi, id) => {
   const n = P.signes[id]?.[quoi]; return n === undefined ? '' : P.histoire[quoi === 'tic' ? 'tics' : 'objets'][n].autre;
 });
-const score = (P, m) => (m.nomTrouve ? 1 : 0) + missionsDe(P, m).filter((_, i) => m.missions[i]).length + Object.values(m.faces).filter(v => v === 'lien').length;
+const score = (P, m, fin = false) => (m.nomTrouve && (!nomLibre(P) || (fin && nomPorte(P, m) === nomJuste(fiche(P, m.perso)))) ? 1 : 0) + missionsDe(P, m).filter((_, i) => m.missions[i]).length + Object.values(m.faces).filter(v => v === 'lien').length;
 const etatJoueur = m => m.pause ? 'En pause' : !m.decouvert ? 'Se réveille' : 'En jeu';
 
 /* ---------- Poches et coups du coupable ----------
@@ -138,7 +145,7 @@ function relayer(P, mots) {
 
 /* ---------- Lancement et arrivées ---------- */
 const reveiller = (P, m, perso) => Object.assign(m, { perso, decouvert: false, pause: false, pauseDepuis: 0, resume: null,
-  trouves: [], recus: {}, missions: {}, lus: [], mots: [], file: [], nomTrouve: false, nomApres: 0, echecs: 0, saisieApres: 0,
+  trouves: [], recus: {}, missions: {}, lus: [], mots: [], file: [], nomTrouve: false, nomPorte: null, changements: 0, courrier: [], nomApres: 0, echecs: 0, saisieApres: 0,
   identite: Object.fromEntries(fiche(P, perso).identite.map(s => [s.id, { crans: 0, faux: null, entendus: [] }])),
   impressions: [], face: null, refus: [], faces: {}, faceApres: 0, allies: {}, offres: [], accuse: null, accuseMort: null, accuseCorbeau: null, lettreApres: 0, poche: null, derniereCible: null, pourquoi: '', carnet: null });
 
@@ -227,6 +234,7 @@ export const JOUEUR = {
     return proche ? "C'est proche." : 'Rien ne vient.';
   },
   nommer(P, m, a, t) {
+    if (nomLibre(P)) return adopter(P, m, a, t);
     exiger(!m.nomTrouve, 'Tu connais déjà ton nom.');
     exiger(peutNommer(m), 'Tu ne te souviens pas encore assez.');
     exiger(ici(P, t) >= m.nomApres, `Réessaie dans ${attente(m.nomApres - ici(P, t))}.`);
@@ -249,16 +257,17 @@ export const JOUEUR = {
   /** Le corbeau écrit à un nom. La réponse est la même pour un joueur, le mort ou un absent. */
   corbeau(P, m, a, t) {
     exiger(estCorbeau(P, m) && m.nomTrouve, 'Action inconnue.'); horsEntracte(P);
-    const nom = fiche(P, m.perso).nom, texte = String(a.texte ?? '').trim();
+    const nom = nomPorte(P, m), texte = String(a.texte ?? '').trim();
     exiger(a.nom !== nom && liste(P).includes(a.nom), 'Choisis un nom.');
     exiger(texte, 'Écris ton message.'); exiger(texte.length <= LETTRE, `${LETTRE} caractères au plus.`);
     exiger(ici(P, t) >= m.lettreApres, `Prochain message dans ${attente(m.lettreApres - ici(P, t))}.`);
     exiger(P.lettres.at(-1)?.a !== a.nom, 'Pas deux fois de suite au même nom.');
     // Le coupable et le corbeau peuvent être la même personne : lettres et coups partagent la même attente.
-    P.lettres.push({ a: a.nom, texte, t, lu: false }); m.lettreApres = ici(P, t) + delais(P).lettre;
+    const porteurs = nomLibre(P) ? table(P).filter(x => x.nomTrouve && x.nomPorte === a.nom) : [];
+    P.lettres.push({ a: a.nom, texte, t, lu: false, remise: porteurs.length > 0 }); porteurs.forEach(x => x.courrier.push({ k: P.lettres.length - 1, lu: false })); m.lettreApres = ici(P, t) + delais(P).lettre;
     return 'Message parti.';
   },
-  lettreLue(P, m, a) { const l = Number.isInteger(a.i) && lettresDe(P, m)[a.i]; if (l) l.lu = true; },
+  lettreLue(P, m, a) { const l = Number.isInteger(a.i) && (nomLibre(P) ? m.courrier : lettresDe(P, m))[a.i]; if (l) l.lu = true; },
   /** Un coup du coupable. La réponse ne dit jamais si la cible y était sensible. */
   saboter(P, m, a, t) {
     const S = P.histoire.sabotage, H = P.histoire; exiger(S && saitCoupable(P, m), 'Action inconnue.'); horsEntracte(P);
@@ -339,6 +348,24 @@ export const JOUEUR = {
 // L'autre souvenir doit au moins être trouble. Une fausse image compte aussi, sinon ce refus la trahirait.
 const peutNommer = m => { const l = Object.values(m.identite); return l.some(net) && l.every(i => i.crans > 0 || i.faux); };
 
+/** Porter un nom de la liste, juste ou non. La réponse est toujours la même. */
+function adopter(P, m, a, t) {
+  exiger(a.nom === null || liste(P).includes(a.nom), 'Choisis un nom.');
+  if (m.nomTrouve) {
+    exiger(!m.accuse, 'Ton accusation est scellée, ton nom ne change plus.');
+    exiger(m.nomPorte !== a.nom, 'Tu portes déjà ce nom.');
+    exiger(m.changements < CHANGEMENTS, 'Tu ne peux plus changer de nom.');
+    exiger(ici(P, t) >= m.nomApres, `Réessaie dans ${attente(m.nomApres - ici(P, t))}.`);
+    m.changements++;
+  } else {
+    exiger(peutNommer(m), 'Tu ne te souviens pas encore assez.');
+    exiger(!(P.ouvert && m.accuse), 'Le dénouement est ouvert.');
+    m.nomTrouve = true; fouiller(m);
+  }
+  m.nomPorte = a.nom; m.nomApres = ici(P, t) + delais(P).nom; releverCourrier(P, m);
+  return "C'est noté.";
+}
+
 export const ORGA = {
   /** Termine la scène en cours, ou lance la suivante. */
   scene(P, m, a, t) {
@@ -373,7 +400,7 @@ export function completerVue(P, m, v, { t, enLigne }) {
   const H = P.histoire, js = table(P), T = x => texteDe(P, x), reste = d => Math.max(0, d - ici(P, t));
   v.scene = P.scenes ? { n: P.scenes.n, active: P.scenes.active, depuis: P.scenes.depuis } : null;
   // Ordre d'arrivée des joueurs : l'ordre du scénario donnerait les identités.
-  v.depot = H.depot; v.questions = H.questions; v.reveil = H.reveil; v.liste = liste(P); v.avecCorbeau = !!P.corbeau;
+  v.depot = H.depot; v.questions = H.questions; v.reveil = H.reveil; v.liste = liste(P); v.avecCorbeau = !!P.corbeau; v.nomLibre = nomLibre(P);
   v.table = js.map(x => ({ id: x.id, nom: x.nom, etat: etatJoueur(x), pause: x.pause }));
   v.journal = P.journal.slice(-12).map(({ t, x }) => ({ t, x }));
   if (m.orga) v.orga = {
@@ -389,7 +416,8 @@ export function completerVue(P, m, v, { t, enLigne }) {
       // Une ligne fausse a la même forme qu'une ligne encore incertaine.
       genre: c.genre ?? null, traits: !c.identite.some(x => x.fiche) ? [] : c.identite.map(x => { const i = m.identite[x.id], t = i.faux ? i.fauxTrait : i.crans ? x.fiche?.[i.crans - 1] : null; return { texte: t ? T(t) : null, sur: net(i) }; }),
       saisie: reste(m.saisieApres), peutNommer: peutNommer(m), nomApres: reste(m.nomApres),
-      fiche: !m.nomTrouve ? null : { nom: c.nom, surListe: !c.horsListe, bio: T(c.bio), secret: T(c.secret),
+      fiche: !m.nomTrouve ? null : { nom: nomLibre(P) ? m.nomPorte : c.nom, surListe: nomPorte(P, m) !== null, bio: T(nomLibre(P) ? vieDe(P, m.nomPorte) : c.bio),
+        ...(nomLibre(P) ? { changements: m.accuse ? 0 : CHANGEMENTS - m.changements } : {}), secret: T(c.secret),
         liens: [...H.liens.filter(l => l.entre.includes(c.id) && l.entre.every(joue)).map(l => ({ avec: fiche(P, l.entre.find(i => i !== c.id)).nom, phrase: T(l[c.id].phrase) })),
           ...(c.autresLiens ?? []).map(l => ({ avec: [H.mort, ...H.absents].find(x => x.id === l.avec).nom, phrase: T(l.phrase) }))].sort((a, b) => a.avec.localeCompare(b.avec, 'fr')) },
       souvenirs: s.map(x => ({ id: x.id, titre: T(x.titre), texte: T(x.texte), coupable: !!x.coupable, lu: m.lus.includes(x.id) })),
@@ -407,7 +435,7 @@ export function completerVue(P, m, v, { t, enLigne }) {
       lettres: lettresDe(P, m).map(l => ({ texte: l.texte, t: l.t, lu: l.lu })),
       corbeau: !m.nomTrouve || !estCorbeau(P, m) ? null : { fiche: T(H.corbeau.fiche), phrases: H.corbeau.phrases, reste: reste(m.lettreApres), envoyees: P.lettres.map(l => ({ a: l.a, texte: l.texte, t: l.t })),
         // L'ordre alphabétique et l'absence de trou : rien ne doit distinguer le mort ou un absent.
-        noms: v.liste.filter(n => n !== c.nom).map(nom => ({ nom, rumeur: T(H.corbeau.rumeurs[[...H.personnages, H.mort, ...H.absents].find(x => x.nom === nom).id]) })) }, score: score(P, m),
+        noms: v.liste.filter(n => n !== nomPorte(P, m)).map(nom => ({ nom, rumeur: T(H.corbeau.rumeurs[[...H.personnages, H.mort, ...H.absents].find(x => x.nom === nom).id]) })) }, score: score(P, m),
       allies: m.allies, offres: m.offres.filter(o => !m.allies[o]), envoyees: js.filter(x => x.offres.includes(m.id) && !m.allies[x.id]).map(x => x.id),
       indices: k.map(x => { const p = P.partages.find(p => p.mot === x), i = indice(P, x);
         return { mot: x, titre: T(i.titre), texte: T(i.texte), notes: notesDe(P, i, stade), partage: !!p, par: p?.par ?? null, trouve: m.trouves.includes(x), recu: m.recus[x] ?? null }; }),
@@ -420,9 +448,9 @@ export function completerVue(P, m, v, { t, enLigne }) {
     const voix = {}; js.forEach(x => { if (x.accuse) voix[x.accuse] = (voix[x.accuse] ?? 0) + 1; });
     v.fin = { coupables: js.filter(x => H.coupables.includes(x.perso)).map(x => x.id), mort: H.mort.nom, corbeau: corbeauFin(P, js),
       coups: (P.coups ?? []).map(c => ({ type: c.type, qui: c.qui ?? null, texte: T(c.type === 'image' ? H.sabotage.images[c.n].image ?? H.sabotage.images[c.n] : c.type === 'objet' ? H.sabotage.objets[c.n].objet : `Demandez à ${c.nom}`), carte: c.mot ? indice(P, c.mot).titre : null })), texte: H.denouement.map(T), voix,
-      identites: js.map(x => ({ id: x.id, nom: fiche(P, x.perso).nom })),
+      identites: js.map(x => ({ id: x.id, nom: fiche(P, x.perso).nom, ...(nomLibre(P) ? { juste: x.nomTrouve && nomPorte(P, x) === nomJuste(fiche(P, x.perso)), porte: x.nomTrouve ? x.nomPorte ?? 'Hors liste' : null } : {}) })),
       total: js.filter(x => x.accuse).length, enAttente: js.filter(x => !x.accuse).length,
-      scores: js.map(x => ({ id: x.id, n: score(P, x) })).sort((a, b) => b.n - a.n).slice(0, 3),
+      scores: js.map(x => ({ id: x.id, n: score(P, x, true) })).sort((a, b) => b.n - a.n).slice(0, 3),
       trahisons: js.flatMap(x => Object.keys(x.allies).filter(a => x.allies[a] === 2).map(a => ({ de: x.id, a }))) };
   }
   return v;

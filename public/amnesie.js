@@ -29,7 +29,13 @@ export function amnesie({ E, K, choix, cles, esc, s, nom, face, autres, avis, ch
   const nommer = m => {
     if (!m.peutNommer) return '<div class="hole">Tu ne sais pas encore qui tu es</div>';
     const n = attend(m.nomApres);
-    return `<div class="paper"><h3>Qui es-tu ?</h3>${n ? `<p>Nouvel essai dans ${n} min</p>` : `<form id="f-nom"><label for="i-monnom">Ton nom</label><select id="i-monnom" data-garde style="margin-bottom:12px"><option value="">Choisis</option>${options(E().liste)}<option value="-">${HORS}</option></select><button>C'est moi</button></form>`}</div>`;
+    return `<div class="paper"><h3>Qui es-tu ?</h3>${E().nomLibre ? '<p>Rien ne te dira si tu as raison.</p>' : ''}${n ? `<p>Nouvel essai dans ${n} min</p>` : `<form id="f-nom"><label for="i-monnom">Ton nom</label><select id="i-monnom" data-garde style="margin-bottom:12px"><option value="">Choisis</option>${options(E().liste)}<option value="-">${HORS}</option></select><button>C'est moi</button></form>`}</div>`;
+  };
+  /** Avec un nom libre, on peut revenir sur son choix sans jamais savoir s'il était juste. */
+  const changer = m => {
+    if (!E().nomLibre || E().fin) return '';
+    const n = attend(m.nomApres), k = m.fiche.changements;
+    return `<details id="d-nom"><summary>Changer d'avis sur ton nom</summary>${!k ? '<p>Ton choix est définitif.</p>' : n ? `<p>Possible dans ${n} min</p>` : `<form id="f-nom" class="paper"><p>${k > 1 ? `Encore ${k} changements possibles` : 'Dernier changement possible'}</p><select id="i-monnom" data-garde aria-label="Ton nom" style="margin-bottom:12px"><option value="">Choisis</option>${options(E().liste.filter(x => x !== m.fiche.nom))}${m.fiche.nom === null ? '' : `<option value="-">${HORS}</option>`}</select><button>C'est moi</button></form>`}</details>`;
   };
   const alliance = m => {
     const al = Object.keys(m.allies), possibles = autres().filter(p => !m.allies[p.id]);
@@ -77,8 +83,8 @@ export function amnesie({ E, K, choix, cles, esc, s, nom, face, autres, avis, ch
   const V = {
     moi: () => {
       const m = E().moi, f = m.fiche;
-      return `<div class="who">${silhouette(m.genre)}<div><h1 style="font-size:34px">${f ? esc(f.nom) : 'Qui suis-je ?'}</h1>${QUI[m.genre] ? `<p>${QUI[m.genre]}</p>` : ''}</div></div>${erreur()}${traits(m)}
-      ${f ? `${f.surListe ? '' : '<p class="stat">Ton nom n\'est pas sur la liste</p>'}<p>${esc(f.bio)}</p>` : nommer(m)}
+      return `<div class="who">${silhouette(m.genre)}<div><h1 style="font-size:34px">${f ? esc(f.nom ?? 'Hors liste') : 'Qui suis-je ?'}</h1>${QUI[m.genre] ? `<p>${QUI[m.genre]}</p>` : ''}</div></div>${erreur()}${traits(m)}
+      ${f ? `${f.surListe ? '' : '<p class="stat">Ton nom n\'est pas sur la liste</p>'}<p>${esc(f.bio)}</p>${changer(m)}` : nommer(m)}
       <div class="paper"><h3>Ton tic</h3><p>${esc(m.tic)}</p></div>
       ${f ? `<details id="d-secret"><summary>Ton secret</summary><div class="paper"><p>${esc(f.secret)}</p></div>${sabotage(m)}${corbeau(m)}</details>` : ''}
       ${poches(m)}

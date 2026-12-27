@@ -108,6 +108,18 @@ Au départ, la fiche montre une silhouette et deux lignes vides. Chaque souvenir
 
 Tout est facultatif, mais dès qu'un souvenir a une `fiche`, tous les autres et toutes les fausses images doivent écrire sur la fiche. Sinon, un manque trahirait lesquelles sont fausses.
 
+## Se tromper de nom
+
+`"nomLibre": true`, en haut du fichier, change la réponse de l'app : elle accepte tout nom choisi, juste ou non, et répond toujours « C'est noté. » Le joueur peut changer d'avis trois fois, toutes les 10 minutes, jusqu'à sa première accusation. Le dénouement dit qui s'est trompé.
+
+- Seuls le nom et la vie affichés (`bio`) dépendent du nom choisi. Le secret, les traits, les liens, les missions et les souvenirs viennent du vrai personnage. Les contradictions sont les seuls indices d'une erreur.
+- Il faut une `bio` sur `mort` et sur chaque absent, et `"bioHorsListe"` en haut du fichier. Écris toutes les bios sur le même ton, sans accord de genre, et sans rien qui sente la mort ou l'absence.
+- Aucun texte adressé à un personnage ne dit son propre prénom ni son nom : le vérificateur le refuse. Fais plutôt décrire chacun par les autres, avec son nom et son tic : « Alex, qui {tic:alex}, attendait sa lettre. »
+- Une lettre du corbeau arrive à tous ceux qui portent le nom visé. Si personne ne le porte, elle attend le premier qui le prendra.
+- `"epicene": true` sur un personnage, le mort ou un absent compte son nom dans les deux genres. Il n'est jamais envoyé aux téléphones.
+
+Sans `nomLibre`, l'app dit au joueur si son nom est juste.
+
 ## Les trouvailles
 
 Facultatif. Un souvenir d'identité peut cacher un objet, trouvé au premier mot qui le touche, mot trompeur compris. Chacun doit pouvoir douter de soi.
