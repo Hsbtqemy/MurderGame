@@ -117,6 +117,19 @@ export function verifierAmnesie(h) {
     }
     if (liste(h.sabotage?.images).some(x => !texte(x?.trait))) erreurs.push('Sabotage : chaque image doit avoir un « trait ».');
   }
+  if (h.nomLibre) {
+    exige(h, ['bioHorsListe'], 'Scénario'); for (const x of [h.mort, ...h.absents]) exige(x, ['bio'], `« ${x.nom} »`);
+    // Un texte qui dit son nom au joueur rendrait l'erreur impossible. Un nom de famille porté par plusieurs invités ne désigne personne.
+    const mots = x => normaliser(x.nom).split(/[^A-Z]+/).filter(w => w.length > 1);
+    const propres = p => mots(p).filter(w => !gens.some(g => g !== p && mots(g).includes(w)));
+    const adresses = p => { const { nom, bio, relais, id, identite, ...reste } = p;
+      return [reste, ...liste(identite).map(s => ({ ...s, id: '', trouvaille: s?.trouvaille && { ...s.trouvaille, proprietaire: undefined } })), ...h.liens.filter(l => liste(l.entre).includes(p.id)).map(l => l[p.id]),
+        ...trouvailles.map(([, x]) => x?.proprietaire).filter(x => x?.id === p.id).map(x => x.texte)]; };
+    for (const p of h.personnages) {
+      const lus = []; (function lire(o, cle) { if (typeof o === 'string') { if (!['id', 'theme', 'avec', 'mot'].includes(cle)) lus.push(o); } else if (o && typeof o === 'object') for (const [k, v] of Object.entries(o)) if (!['besoin', 'coeur', 'voisins'].includes(k)) lire(v, k); })(adresses(p));
+      for (const x of lus) { const w = propres(p).find(w => normaliser(x).split(/[^A-Z]+/).includes(w)); if (w) erreurs.push(`Personnage « ${p.nom} » : avec « nomLibre », un texte qui lui est adressé ne doit pas dire son nom : « ${x.slice(0, 60)} ».`); }
+    }
+  }
   const sans = h.personnages.filter(p => !p.genre).length;
   if (sans && sans < h.personnages.length) avis.push('Certains personnages ont un « genre » et d\'autres non.');
   // Une note qui cite un nom absent de la liste désignerait un personnage non joué.
@@ -130,7 +143,8 @@ export function verifierAmnesie(h) {
     for (const m of x.match(/\{[^}]*\}/g) ?? []) { const [, id] = m.match(/^\{(?:tic|objet):([a-z0-9-]+)\}$/) ?? []; if (!id || !ids.has(id)) erreurs.push(`${ou} : « ${m} » n'est pas reconnu.`); else if (!joues.has(id)) cites.add(id); }
     // Un personnage dont le genre est connu de son joueur peut s'accorder.
     const [, zone, n, reste] = ou.match(/^(personnages|liens)\.(\d+)\.(.*)$/) ?? [];
-    if (zone === 'personnages' ? h.personnages[n].genre : zone && h.personnages.find(p => p.id === reste.split('.')[0])?.genre) continue;
+    // Une vie peut être lue par quelqu'un qui se trompe de nom : elle ne doit pas trahir le genre.
+    if (zone === 'personnages' ? h.personnages[n].genre && !(h.nomLibre && reste === 'bio') : zone && h.personnages.find(p => p.id === reste.split('.')[0])?.genre) continue;
     const a = x.match(ACCORD), c = x.match(COD);
     if (a && !INVARIABLES.has(a[1].toLowerCase())) avis.push(`${ou} : « ${a[0]} » s'accorde peut-être au masculin ou au féminin.`);
     else if (c) avis.push(`${ou} : « ${c[0]} » s'accorde peut-être au masculin ou au féminin.`);
@@ -150,8 +164,8 @@ export function verifierAmnesie(h) {
   if (h.personnages.some(p => p.genre)) {
     if ([h.mort, ...h.absents].some(x => !x.genre)) avis.push('Ajoute « genre » au mort et aux absents, pour vérifier qu\'il reste assez de noms possibles. Il n\'est jamais montré.');
     else for (let n = noyau.length; n <= ordre.length; n++) {
-      const genres = invites({ histoire: h, roles: ordre.slice(0, n) }).map(x => gens.find(g => g.nom === x).genre);
-      for (const [g, mot] of [['f', 'femme'], ['m', 'homme']]) { const k = genres.filter(x => x === g).length; if (k < 3) avis.push(`À ${n} joueurs, la liste compte ${k} nom(s) de ${mot} : il en faut au moins trois.`); }
+      const possibles = invites({ histoire: h, roles: ordre.slice(0, n) }).map(x => gens.find(g => g.nom === x));
+      for (const [g, mot] of [['f', 'femme'], ['m', 'homme']]) { const k = possibles.filter(x => x.genre === g || x.epicene === true).length; if (k < 3) avis.push(`À ${n} joueurs, la liste compte ${k} nom(s) de ${mot} : il en faut au moins trois.`); }
     }
   }
   for (let n = noyau.length; n <= ordre.length; n++) { const r = ordre.slice(0, n); if (!distribuer(h, r, r).complet) avis.push(`À ${n} joueurs, les mots confiés ne suffisent pas à rendre nets tous les souvenirs d'identité. Un mot touche peut-être trop de personnages.`); }

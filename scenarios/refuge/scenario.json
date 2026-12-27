@@ -1,5 +1,7 @@
 {
   "mode": "amnesie",
+  "nomLibre": true,
+  "bioHorsListe": "Personne ici n'attendait ta venue. Tu as tes raisons d'être là.",
   "titre": "Le refuge du col Blanc",
   "intro": "Un matin de tempête, dans un refuge de montagne. Le poêle a fumé toute la nuit. Dans la remise, quelqu'un est mort. Et personne ne sait plus son propre nom.",
   "reveil": "Tu te réveilles dans une salle froide. Tu ne sais plus qui tu es. Les autres non plus.",
@@ -20,7 +22,7 @@
           "trompeurs": [{ "mot": "fusée", "image": "Un feu d'artifice. Les gens criaient.", "trait": "Aime les grandes fêtes" }] },
         { "id": "camille-feu", "fiche": ["Se lève avant les autres", "Prend soin du feu", "Dort au refuge un soir sur trois"],
           "trouvaille": { "objet": "Un carnet de tickets de péage.", "idee": "Tu fuyais quelqu'un.", "doute": "Un guide roule beaucoup. Quelqu'un en fuite aussi.", "verite": { "besoin": ["REGISTRE"], "texte": "Ce sont tes trajets de l'hiver. Tu les gardes pour te faire rembourser." } }, "theme": "feu", "sensation": "Une odeur te pique encore la gorge.",
-          "crans": ["Quelque chose rougeoie dans le noir.", "Tu souffles doucement, à genoux.", "Tu rallumais le poêle du refuge, comme un soir sur trois. Sur ta veste, un badge : « Roche, guide »."],
+          "crans": ["Quelque chose rougeoie dans le noir.", "Tu souffles doucement, à genoux.", "Tu rallumais le poêle du refuge, comme un soir sur trois. Sur ta veste, un badge de guide, au nom effacé."],
           "coeur": ["allumette"], "voisins": ["braise", "fumée", "cendre"] }
       ],
       "souvenirs": [{ "id": "c1", "titre": "La porte de la remise", "texte": "Vers deux heures, tu as vu une lumière sous la porte de la remise. Deux voix s'y disputaient.", "besoin": ["CADENAS"] }],
@@ -36,11 +38,11 @@
       "identite": [
         { "id": "sacha-neige", "fiche": ["A eu très froid un jour", "A cherché quelqu'un dans la neige", "A perdu un frère"],
           "trouvaille": { "objet": "Un mousqueton gravé de deux initiales.", "idee": "Quelqu'un te l'a volé, puis rendu." }, "theme": "neige", "sensation": "Un poids énorme, puis plus rien.",
-          "crans": ["Tout est blanc, et quelqu'un appelle.", "Tu creuses avec tes mains.", "L'avalanche a emporté ton frère. Tu criais son nom : Vidal, comme toi."],
+          "crans": ["Tout est blanc, et quelqu'un appelle.", "Tu creuses avec tes mains.", "L'avalanche a emporté ton frère. Tu criais son nom."],
           "coeur": ["avalanche"], "voisins": ["corde", "silence", "piste"] },
         { "id": "sacha-musique", "fiche": ["À l'aise devant les gens", "Habile de ses mains", "Joue de la guitare"],
           "trouvaille": { "objet": "Une corde de guitare enroulée.", "idee": "On peut étrangler quelqu'un avec ça.", "doute": "Tu joues de la guitare. Mais pourquoi dans ta poche, cette nuit ?", "verite": { "besoin": ["PIOLET"], "texte": "C'est ta corde de rechange. Elle n'a servi qu'à jouer." } }, "theme": "musique", "sensation": "Tes doigts bougent tout seuls.",
-          "crans": ["Des gens assis en rond t'écoutent.", "Tes doigts cherchent un accord.", "Tu jouais de la guitare au coin du poêle. Camille, qui {tic:camille}, t'a crié : « Encore une, Sacha ! »"],
+          "crans": ["Des gens assis en rond t'écoutent.", "Tes doigts cherchent un accord.", "Tu jouais de la guitare au coin du poêle. Camille, qui {tic:camille}, t'a crié : « Encore une ! »"],
           "coeur": ["guitare"], "voisins": ["chanson", "bois", "braise"],
           "trompeurs": [{ "mot": "signature", "image": "Un stylo dans ta main. Tu écris sans t'arrêter.", "trait": "Écrit beaucoup" }] }
       ],
@@ -59,7 +61,7 @@
           "coeur": ["lac"], "voisins": ["glace", "barque", "silence"] },
         { "id": "lou-lettre", "fiche": ["Connaît beaucoup de noms", "Attendue par les gens", "Porte le courrier"],
           "trouvaille": { "objet": "Un médiator gravé S. V.", "idee": "Tu l'as pris à quelqu'un cette nuit.", "proprietaire": { "id": "sacha", "texte": "C'est ton médiator. Il ne quitte jamais ta guitare. Comment est-il arrivé là ?" } }, "theme": "courrier", "sensation": "Un bruit de papier, tout près.",
-          "crans": ["Quelqu'un attend, la main tendue.", "Tu lis un nom qui n'est pas le tien.", "Tu triais des enveloppes. Sur ta sacoche : « L. Ferrand, courrier »."],
+          "crans": ["Quelqu'un attend, la main tendue.", "Tu lis un nom qui n'est pas le tien.", "Tu triais des enveloppes. Alex, qui {tic:alex}, attendait la sienne."],
           "coeur": ["enveloppe"], "voisins": ["timbre", "encre", "signature"],
           "trompeurs": [{ "mot": "billet", "image": "Une liasse d'argent que tu comptes très vite.", "trait": "Manie de grosses sommes" }] }
       ],
@@ -75,11 +77,11 @@
       "identite": [
         { "id": "alex-argent", "fiche": ["Sait garder un secret", "Sait ouvrir un coffre", "Tient les comptes du refuge"],
           "trouvaille": { "objet": "Un reçu à moitié brûlé.", "idee": "Tu voulais effacer une preuve.", "doute": "Tu tiens les comptes. C'est aussi toi qui aurais tout à y cacher.", "verite": { "besoin": ["REGISTRE"], "texte": "C'est le reçu de ta première dette envers Sacha. Tu l'as brûlé de honte." } }, "theme": "argent", "sensation": "Un déclic. Ton cœur bat trop vite.",
-          "crans": ["Tu écoutes si quelqu'un arrive.", "Tes doigts tournent une molette.", "Tu ouvrais le coffre du refuge. Personne d'autre n'a la combinaison. Une voix t'appelle : « Alex ? »"],
+          "crans": ["Tu écoutes si quelqu'un arrive.", "Tes doigts tournent une molette.", "Tu ouvrais le coffre du refuge. Lou, qui {tic:lou}, t'a regardé faire."],
           "coeur": ["coffre"], "voisins": ["billet", "clé", "encre"] },
         { "id": "alex-pente", "fiche": ["Aime la vitesse", "Quelqu'un compte sur lui", "A une petite fille"],
           "trouvaille": { "objet": "Un petit gant d'enfant.", "idee": "Tu as perdu quelqu'un dans la neige.", "doute": "Ta fille a eu le même. Où est l'autre ?", "verite": { "besoin": ["GANT"], "texte": "C'est le gant de ta fille. L'autre est chez toi, elle va très bien." } }, "theme": "neige", "sensation": "Du vent sur tes joues, et un rire.",
-          "crans": ["Tout va très vite.", "Quelqu'un s'accroche à ton dos.", "Tu descendais en luge avec ta fille. Au dos du siège, ton nom peint en rouge : Morin."],
+          "crans": ["Tout va très vite.", "Quelqu'un s'accroche à ton dos.", "Tu descendais en luge avec ta fille. Elle riait très fort."],
           "coeur": ["luge"], "voisins": ["glace", "corde", "bois"],
           "trompeurs": [{ "mot": "lune", "image": "Une route vide, la nuit. Tu fuis quelqu'un.", "trait": "Est en fuite" }] }
       ],
@@ -95,11 +97,11 @@
       "identite": [
         { "id": "charlie-soupe", "fiche": ["Toujours au chaud", "A le goût du détail", "Fait la cuisine du refuge"],
           "trouvaille": { "objet": "Un couteau pliant, lame propre.", "idee": "Tu as peur de quelqu'un ici.", "proprietaire": { "id": "camille", "texte": "C'est ton couteau. Tu l'as cherché toute la soirée." } }, "theme": "cuisine", "sensation": "Une chaleur sur ton visage.",
-          "crans": ["Quelque chose bout.", "Tu goûtes, puis tu remues encore.", "Tu servais ta soupe à tout le refuge. Quelqu'un a crié : « Merci Charlie ! »"],
+          "crans": ["Quelque chose bout.", "Tu goûtes, puis tu remues encore.", "Tu servais ta soupe à tout le refuge. Camille, qui {tic:camille}, en a repris deux fois."],
           "coeur": ["soupe"], "voisins": ["sel", "fumée", "marmite"] },
         { "id": "charlie-cave", "fiche": ["Connaît bien la maison", "N'a pas peur du noir", "A la clé de la réserve"],
           "trouvaille": { "objet": "Une étiquette de pharmacie déchirée.", "idee": "Quelqu'un ici est malade.", "doute": "Tu dors mal. Tu fais aussi la soupe de tout le monde.", "verite": { "besoin": ["CADENAS"], "texte": "Elle vient de la boîte de somnifères. Tu voulais seulement dormir." } }, "theme": "ombre", "sensation": "Tu descends, une main contre le mur.",
-          "crans": ["Des marches, dans le noir.", "Une flamme tremble devant toi.", "Tu cherchais du vin à la cave, lanterne en main. Sur la caisse : « Réserve Besson »."],
+          "crans": ["Des marches, dans le noir.", "Une flamme tremble devant toi.", "Tu cherchais du vin à la cave, lanterne en main. Sacha, qui {tic:sacha}, t'attendait en haut."],
           "coeur": ["lanterne"], "voisins": ["cendre", "clé", "nuit"] }
       ],
       "souvenirs": [{ "id": "h1", "titre": "Les bols", "texte": "Deux bols de soupe sont restés pleins hier soir. Deux personnes n'ont donc pas dormi.", "besoin": ["GANT"] }]
@@ -108,7 +110,7 @@
       "id": "morgan", "nom": "Morgan Leroy", "genre": "m", "horsListe": true,
       "image": "Un quai désert. Tu regardes derrière toi.",
       "bio": "Tu fais des photos pour un journal. Personne ne t'attendait au refuge.",
-      "secret": "Tu enquêtes sur Dominique et sur une avalanche vieille de dix ans. Ton nom n'est pas sur la liste.",
+      "secret": "Tu enquêtes sur Dominique et sur une avalanche vieille de dix ans. Tu n'as prévenu personne.",
       "missions": ["Convaincs quelqu'un que vous vous connaissez déjà.", "Prends une photo de groupe."],
       "autresLiens": [{ "avec": "dominique", "phrase": "Dominique avait accepté de tout te raconter ce matin." }],
       "identite": [
@@ -123,8 +125,8 @@
       "souvenirs": [{ "id": "m1", "titre": "La dernière photo", "texte": "Sur ta dernière photo, une silhouette entre dans la remise. Une main porte un gant, l'autre non.", "besoin": ["GANT"] }]
     }
   ],
-  "mort": { "id": "dominique", "nom": "Dominique Vial", "genre": "m" },
-  "absents": [{ "id": "alix", "nom": "Alix Moreau", "genre": "f" }, { "id": "claude", "nom": "Claude Perrin", "genre": "m" }],
+  "mort": { "id": "dominique", "nom": "Dominique Vial", "genre": "m", "bio": "Tu vis en altitude presque toute l'année. Tu connais chaque pierre du col." },
+  "absents": [{ "id": "alix", "nom": "Alix Moreau", "genre": "f", "bio": "Tu connais ces montagnes depuis l'enfance. On t'appelle souvent à la dernière minute." }, { "id": "claude", "nom": "Claude Perrin", "genre": "m", "bio": "Tu fais des affaires dans la vallée. Tu montes ici pour respirer un peu." }],
   "tics": [
     { "toi": "Tu comptes les gens à voix basse.", "autre": "compte toujours les gens" },
     { "toi": "Tu touches le bois avant de t'asseoir.", "autre": "touche du bois avant de s'asseoir" },

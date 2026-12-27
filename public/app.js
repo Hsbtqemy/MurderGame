@@ -14,10 +14,12 @@ let wiz = null, decouverte = false, cache = false, msg = '', sur = null, horsLig
 const KINDS = ['Entendu', 'Vu', 'Doute', 'Preuve'], TAGS = ['A menti', 'A un mobile', 'A un alibi', 'Cache quelque chose', 'Se contredit', 'Coopère'];
 const LINKS = { protege: ['protège', '#a8d5e2'], veut: ['en veut à', '#ff7657'], ment: ['ment à', '#ffd9a8'], allie: ['est de mèche avec', '#f1f6f7'] };
 const blank = () => ({ x: '', k: 'Entendu', who: [], q: '', c: '' });
-const carnetVide = () => ({ notes: [], ans: {}, links: [], tags: {}, mark: {}, goal: {}, wrong: {}, noms: {}, marges: {}, scene: '', why: '', draft: blank() });
+const carnetVide = () => ({ notes: [], ans: {}, links: [], tags: {}, mark: {}, goal: {}, wrong: {}, noms: {}, marges: {}, scene: '', tour: 0, annonces: 0, why: '', draft: blank() });
 const RULES = {
+  devoiler: "Chacun annonce le nom de son choix, vrai ou faux. L'app ne corrige personne. La table peut poser une question.",
   corbeau: "N'importe qui peut être le corbeau, même le coupable. Ses menaces ne prouvent rien.",
   poche: "Tout ce que tu trouves n'est pas vrai. Montrer un objet ne montre pas ce que tu en penses.",
+  pacte: 'Un seul allié à la fois. Vous partagez les indices que vous trouvez, et chacun peut trahir en secret. Si vos passés se croisent, une impression revient.',
   dire: "Place-les naturellement. Ils réveillent peut-être la mémoire de quelqu'un.",
   entendre: "Le mot compte seulement s'il vient de la bonne personne. Trois essais sans effet, et il faut attendre.",
   mot: "Glisse ce mot dans une conversation. Cinq minutes sans être dénoncé, c'est gagné.",
@@ -227,13 +229,13 @@ const V = {
   fin: () => {
     const f = E.fin, k = f.coupables, bon = k.reduce((n, i) => n + (f.voix[i] ?? 0), 0), moi = E.moi, coupable = moi && k.includes(moi.id), ok = moi && k.includes(moi.accuse);
     return `${k.map((i, n) => `<div class="who" style="margin-top:28px">${face(i)}<div><h1 style="font-size:34px">${n ? 'Et' : "C'était"} ${nom(i)}</h1></div></div>`).join('')}
-    <div class="paper ${coupable || ok ? 'ice-p' : ''}">${moi ? `<h3>${coupable ? (bon * 2 > f.total ? 'Tu as été démasqué' : "Tu t'en sors") : ok ? 'Tu avais raison' : `Tu accusais ${nom(moi.accuse)}`}</h3>` : ''}<p>${s(bon, 'accusation')} sur ${f.total} ${bon > 1 ? 'visaient' : 'visait'} juste.${f.enAttente ? ` ${f.enAttente > 1 ? `${f.enAttente} joueurs n'ont` : "1 joueur n'a"} pas encore accusé : pas de spoiler.` : ''}</p></div>
-    ${f.identites ? `<h2>Qui était qui</h2>${f.identites.map(x => `<p><b>${nom(x.id)}</b> était ${esc(x.nom)}</p>`).join('')}<p>Dans la liste, la victime était <b>${esc(f.mort)}</b>.${moi?.accuseMort ? (moi.accuseMort === f.mort ? ' Tu avais trouvé.' : ` Tu pensais à ${esc(moi.accuseMort)}.`) : ''}</p>` : ''}
+    <div class="paper ${coupable || ok ? 'ice-p' : ''}">${moi ? `<h3>${coupable ? (bon * 2 > f.total ? 'Tu as été démasqué' : "Tu t'en sors") : ok ? 'Tu avais raison' : moi.accuse ? `Tu accusais ${nom(moi.accuse)}` : "Tu n'as accusé personne"}</h3>` : ''}<p>${f.total ? `${s(bon, 'accusation')} sur ${f.total} ${bon > 1 ? 'visaient' : 'visait'} juste.` : "Personne n'a accusé."}${f.enAttente ? ` ${f.enAttente > 1 ? `${f.enAttente} joueurs n'ont` : "1 joueur n'a"} pas encore accusé : pas de spoiler.` : ''}</p></div>
+    ${f.identites ? `<h2>Qui était qui</h2>${f.identites.map(identite).join('')}<p>Dans la liste, la victime était <b>${esc(f.mort)}</b>.${moi?.accuseMort ? (moi.accuseMort === f.mort ? ' Tu avais trouvé.' : ` Tu pensais à ${esc(moi.accuseMort)}.`) : ''}</p>` : ''}
     ${f.corbeau ? `<h2>Le corbeau</h2><p>C'était <b>${nom(f.corbeau.id)}</b>, avec ${s(f.corbeau.envoyees, 'message')}. ${f.corbeau.demasque ? 'La table a trouvé.' : 'La table ne l\'a pas démasqué.'}</p>` : ''}
     ${f.coups?.length ? `<h2>Les coups du coupable</h2>${f.coups.map(c => `<p>${c.qui ? `<b>${nom(c.qui)}</b>, ${c.type === 'image' ? 'faux souvenir' : 'objet glissé'}` : `<b>${esc(c.carte)}</b>, note au crayon`} : ${esc(c.texte)}</p>`).join('')}` : ''}
     <h2>Ce qui s'est passé</h2>${f.texte.map(t => `<p>${esc(t)}</p>`).join('')}
     <h2>Côté missions</h2>${f.scores.map(x => `<p><b>${nom(x.id)}</b> : ${s(x.n, 'réussie')}</p>`).join('')}${f.trahisons.map(x => `<p><b>${nom(x.de)}</b> a trahi son alliance avec <b>${nom(x.a)}</b>.</p>`).join('')}
-    <h2>Les accusations</h2>${Object.entries(f.voix).sort((a, b) => b[1] - a[1]).map(([i, n]) => `<div class="pers">${face(i)}<div><h3>${nom(i)}</h3><p>${n} voix</p></div></div>`).join('')}`;
+    ${f.total ? `<h2>Les accusations</h2>${Object.entries(f.voix).sort((a, b) => b[1] - a[1]).map(([i, n]) => `<div class="pers">${face(i)}<div><h3>${nom(i)}</h3><p>${n} voix</p></div></div>`).join('')}` : ''}`;
   },
   orga: () => {
     const o = E.orga;
@@ -243,13 +245,35 @@ const V = {
     <h2>Enveloppes à cacher</h2><p class="soft">Sans les ouvrir</p><ul>${o.enveloppes.map((on, i) => chk('env', i, `Enveloppe ${i + 1}`, on)).join('')}</ul><a class="btn" href="/p/${E.code}/cartes" target="_blank">Cartes à imprimer</a>
     <h2>Table bloquée</h2><button class="ice" id="b-help" style="width:100%" ${o.reste ? '' : 'disabled'}>Révéler un indice à tous</button>${erreur()}
     <h2>Dénouement</h2><p>${s(o.scelles, 'accusation')} scellée${o.scelles > 1 ? 's' : ''} sur ${E.table.length}</p><button class="go" id="b-open" ${E.ouvert || !o.scelles ? 'disabled' : ''}>${E.ouvert ? 'Dénouement ouvert' : confirmer('fin', 'Ouvrir le dénouement', 'Confirmer, plus de retour possible')}</button>
+    ${urgence()}
     ${E.moi ? '<p style="margin-top:20px"><button class="line" id="b-back" style="width:100%">Revenir à ma fiche</button></p>' : E.fin ? V.fin() : ''}`;
   },
 };
 
+/* ---------- Urgence ----------
+   Des gestes pour débloquer la partie. Avant la fin, aucun n'apprend quoi que ce soit à un organisateur qui joue. */
+const URGENCES = {
+  lever: ["Trop d'attente", 'Lever toutes les attentes', 'lever', {}],
+  reveil: ["Personne ne retrouve qui il est", 'Rendre tous leurs souvenirs', 'reveilTotal', {}],
+  cartes: ['Des cartes sont perdues', 'Montrer toutes les cartes à tous', 'reveler', { tout: true }],
+  tour: ['Il est temps de se dévoiler', 'Lancer le tour maintenant', 'tour', { on: true, force: true }],
+  fin: ['Il faut terminer', 'Donner la solution à tous', 'denouement', { force: true }] };
+const urgence = () => {
+  const o = E.orga, amn = estAmnesie(), oui = { lever: amn && !E.ouvert, reveil: amn && !E.ouvert, cartes: o.reste > 0 && !E.ouvert, tour: amn && o.tour && !o.tour.possible, fin: !E.pourTous };
+  return `<details id="d-urgence" class="urgence"><summary>Urgence</summary>${Object.keys(URGENCES).filter(k => oui[k]).map(k => `<p>${URGENCES[k][0]}</p><button class="line" data-urgence="${k}">${confirmer('u' + k, URGENCES[k][1], k === 'fin' ? 'Confirmer, la partie sera finie' : 'Confirmer')}</button>`).join('')}
+    <p><b>Un joueur est coincé ?</b> ${amn ? '« Envoyer un souvenir », à côté de son prénom.' : 'Révèle un indice à tous.'}</p><p><b>Un joueur est parti ?</b> « Absent », à côté de son prénom.</p><p><b>Un téléphone est perdu ?</b> « Nouveau téléphone », à côté du prénom. Si c'est le tien, ouvre la partie ailleurs et entre ta clé d'organisateur comme code d'accès.</p></details>`;
+};
+
 /* ---------- Carnet ---------- */
 const note = n => `<div class="note"><div class="row"><b>${esc(n.k)}</b><small>${heure(n.t)}</small></div><p>${esc(n.x)}</p>${n.who.length || n.q !== '' || n.c ? `<div class="refs">${n.who.filter(P).map(i => `<span>${face(i)}${prenom(i)}</span>`).join('')}${n.q !== '' ? `<span>${esc(E.questions[n.q])}</span>` : ''}${n.c && indice(n.c) ? `<span>${esc(indice(n.c).titre)}</span>` : ''}</div>` : ''}<div class="row"><button data-edit="${n.id}">Modifier</button><button data-del="${n.id}">${confirmer('n' + n.id, 'Effacer', 'Effacer pour de bon')}</button></div></div>`;
-const { V: VA, WIZ: WIZA, hypothese } = amnesie({ E: () => E, K: () => K, choix: () => pick, cles: () => cles, esc, s, nom, face, autres, avis, chk, erreur, journal, dossier: i => dossier(i), confirmer, hd, heure, fin: () => V.fin(), P });
+const { V: VA, WIZ: WIZA, hypothese, annonce } = amnesie({ E: () => E, K: () => K, choix: () => pick, cles: () => cles, esc, s, nom, face, autres, avis, chk, erreur, journal, dossier: i => dossier(i), confirmer, hd, heure, fin: () => V.fin(), urgence: () => urgence(), P });
+/** Au dénouement : le nom annoncé à la table, le nom adopté en secret, le vrai. */
+const identite = x => {
+  const dits = E.tours.annonces.filter(a => a.id === x.id).map(a => a.nom ?? 'Hors liste').filter((n, i, l) => n !== l[i - 1]);
+  if (x.juste === undefined && !E.tours.annonces.length) return `<p><b>${nom(x.id)}</b> était ${esc(x.nom)}</p>`;
+  const cases = [['Disait être', dits.map(esc).join(', puis ') || 'Rien dit'], ...(x.juste === undefined ? [] : [['Pensait être', esc(x.porte ?? 'Ne savait pas')]]), ['Était', `<b>${esc(x.nom)}</b>`]];
+  return `<div class="qui"><h3>${nom(x.id)}</h3><dl>${cases.map(([t, v]) => `<div><dt>${t}</dt><dd>${v}</dd></div>`).join('')}</dl></div>`;
+};
 const estAmnesie = () => E?.mode === 'amnesie', etapes = () => estAmnesie() ? WIZA : WIZ;
 const liste = (l, vide) => l.length ? l.slice().reverse().map(note).join('') : vide ? `<p class="soft">${vide}</p>` : '';
 const tagsDe = i => TAGS.filter(t => K.tags[i]?.[t]);
@@ -308,6 +332,7 @@ function draw(haut) {
   document.title = E?.titre ?? infos?.titre ?? 'Enquête';
   $('#top').hidden = !E;
   barre();
+  $('#b-orga').classList.toggle('signal', !!E?.orga?.tour?.possible); $('#b-orga').textContent = E?.orga?.tour?.possible ? 'Tour possible' : 'Organiser';
   $('#b-hide').hidden = !jeu || !E.moi; $('#b-orga').hidden = !jeu || !E.toi.orga || !E.moi;
   $('#nav').hidden = !jeu || !E.moi;
   if (jeu && E.moi) poserHtml($('#nav div'), TABS.map(([i, t, p]) => `<button data-tab="${i}" ${tab === i ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>${i === 'mis' && estAmnesie() ? 'Mémoire' : t}</button>`).join(''));
@@ -326,6 +351,8 @@ function voile() {
   else if (m.resume) h = `<h1>Pendant ton absence</h1>${m.resume.length ? journal(m.resume) : "<p>Il ne s'est rien passé.</p>"}<button class="go" id="o-recap" style="margin-top:20px">Continuer</button>`;
   // Même écran pour tous les souvenirs : une couleur différente trahirait le coupable aux voisins.
   else if (tab !== 'orga' && E.scene && cleScene() !== '1-true' && K.scene !== cleScene()) { mem = E.scene.active; h = E.scene.active ? `<h1>Scène ${E.scene.n}</h1><p>Le jeu reprend. Reprends ton rôle.</p><button class="go" id="o-scene">J'y suis</button>` : `<h1>Entracte</h1><p>Redeviens toi-même. Les attentes sont suspendues. Tu peux encore entrer un mot entendu.</p><button class="go" id="o-scene">Compris</button>`; }
+  else if (tab !== 'orga' && !E.fin && E.tours?.active && (K.tour ?? 0) < E.tours.n && !E.tours.fait) { mem = true; h = `<h1>Qui ose se dévoiler ?</h1><p>${E.tours.dernier ? 'Avant les accusations, chacun dit à la table qui il est.' : E.tours.n === 1 ? 'Deux personnes au plus disent à la table qui elles sont.' : 'Ceux qui le veulent disent à la table qui ils sont.'}</p><p><b>Tu peux te tromper, ou mentir.</b></p><button class="go" id="o-devoiler">Choisir un nom</button><button class="skip" id="o-tour">${E.tours.dernier ? 'Plus tard' : 'Me taire'}</button>`; }
+  else if (tab !== 'orga' && !E.fin && (u = E.tours?.annonces.slice(K.annonces ?? 0).filter(a => a.id !== m.id))?.length) { mem = true; h = `<h1>À la table</h1>${u.map(a => `<p><b>${nom(a.id)}</b> ${annonce(a)}.</p>`).join('')}<p>Une question à poser ? À voix haute.</p><button class="go" data-annonces="${E.tours.annonces.length}">Continuer</button>`; }
   else if (tab !== 'orga' && (u = m.lettres?.findIndex(x => !x.lu)) >= 0) { mem = true; h = `<h1>Une lettre anonyme</h1><p>${esc(m.lettres[u].texte)}</p><p><b>Le corbeau</b></p><button class="go" data-lettre="${u}">Garder ça pour moi</button>`; }
   else if (tab !== 'orga' && (u = m.poche?.findIndex(x => !x.lu)) >= 0) { mem = true; h = `<h1>Dans ta poche</h1><h3 style="margin-bottom:12px">${esc(m.poche[u].objet)}</h3><p>${esc(m.poche[u].idee)}</p>${m.poche[u].doute ? `<p>${esc(m.poche[u].doute)}</p>` : ''}<button class="go" data-objet="${u}">Garder ça pour moi</button>`; }
   else if (tab !== 'orga' && (u = m.montres?.findIndex(x => !x.lu)) >= 0) { mem = true; h = `<h1>${nom(m.montres[u].de)} te montre un objet</h1><p>${esc(m.montres[u].objet)}</p>${m.montres[u].texte ? `<p>${esc(m.montres[u].texte)}</p>` : ''}<button class="go" data-montre="${u}">J'ai vu</button>`; }
@@ -374,6 +401,7 @@ document.addEventListener('submit', async e => {
   if (f === 'f-code' && await agir('indice', { mot: v('#i-code') })) vider('#i-code');
   if (f === 'f-entendre') { if (!v('#i-quia')) msg = 'Choisis qui a dit ce mot.'; else if (await agir('entendre', { mot: v('#i-entendu'), qui: v('#i-quia') })) vider('#i-entendu'); }
   if (f === 'f-corbeau' && await agir('corbeau', { nom: v('#i-cnom'), texte: v('#i-ctexte') })) { vider('#i-ctexte'); vider('#i-cnom'); }
+  if (f === 'f-devoiler') { const n = v('#i-devoiler'); if (!n) msg = 'Choisis un nom.'; else if (await agir('devoiler', { nom: n === '-' ? null : n })) { K.tour = E.tours.n; noterCarnet(); } }
   if (f === 'f-nom') { const n = v('#i-monnom'); if (n) await agir('nommer', { nom: n === '-' ? null : n }); else msg = 'Choisis un nom.'; }
   if (f === 'f-sign' && await agir('signe', { mot: v('#i-sign') })) vider('#i-sign');
   if (f === 'f-deno' && await agir('denoncer', { qui: v('#i-dw'), mot: v('#i-dm') })) vider('#i-dm');
@@ -445,9 +473,11 @@ document.addEventListener('click', async e => {
     const c = $(`#i-c-${d.coup}`).value, q = $(`#i-q-${d.coup}`).value;
     if (!c || !q) msg = 'Fais les deux choix.'; else await agir('saboter', d.coup === 'note' ? { coup: 'note', mot: c, nom: q } : { coup: d.coup, n: +c, qui: q });
   }
+  else if (d.annonces) { K.annonces = +d.annonces; note = true; }
   else if (d.lettre) await agir('lettreLue', { i: +d.lettre });
   else if (d.face) await agir('face', { qui: d.face });
   else if (d.nonface) await agir('refuserFace', { qui: d.nonface });
+  else if (d.urgence) { if (certain('u' + d.urgence)) { const [, , type, donnees] = URGENCES[d.urgence]; if (await agir(type, donnees)) bulle(msg ||= "C'est fait"); } }
   else if (d.aider) { if (certain('a' + d.aider)) await agir('aider', { id: d.aider }); }
   else if (d.yes) await agir('accepter', { qui: d.yes });
   else if (d.no) await agir('refuser', { qui: d.no });
@@ -461,6 +491,8 @@ document.addEventListener('click', async e => {
     case 'b-orga': tab = 'orga'; haut = 1; break; case 'b-back': tab = 'moi'; haut = 1; break;
     case 'b-creer': creer = true; break; case 'b-inviter': await inviter(); break;
     case 'b-fictif': await agir('fictif'); break; case 'b-installer': installer = true; break; case 'o-scene': K.scene = cleScene(); note = true; break;
+    case 'b-tour': await agir('tour', { on: !E.tours.active }); break;
+    case 'o-tour': K.tour = E.tours.n; note = true; break; case 'o-devoiler': K.tour = E.tours.n; note = true; tab = 'table'; haut = 1; break;
     case 'b-scene': if (await agir('scene', { on: !E.scene.active }) && K) { K.scene = cleScene(); note = true; } break;
     case 'f-annuler': await agir('annulerFace'); break; case 'b-launch': await agir('lancer', { attendus: +($('#i-attendus')?.value ?? 0), scenes: $('#i-deroule')?.value === 'scenes' }); break;
     case 'w-next': wiz++; if (wiz >= etapes().length) { wiz = null; tab = 'moi'; haut = 1; } break;

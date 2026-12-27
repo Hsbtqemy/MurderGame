@@ -103,3 +103,7 @@ details{border-top:1px solid #7d3143}summary{min-height:48px;padding:12px 0;font
 .crayon{font-style:italic;border-top:1px dashed #b9c9ce;padding-top:8px}.paper select{margin-bottom:0}details>.paper:first-of-type{margin-top:4px}
 .ombre{width:112px;flex:none;border-radius:14px;background:var(--lift);fill:var(--deep)}.wiz .ombre{width:min(46vw,170px);margin-bottom:20px;background:var(--bg)}
 .traits{margin:0 0 16px}.traits li{border-top:1px solid #7d3143;padding:11px 0;font-weight:600}.traits li:first-child{border:0}.traits .vide{min-height:46px}.traits .vide::before{content:"";display:block;width:60%;height:12px;margin-top:6px;border-radius:6px;background:var(--lift)}
+#top .signal{color:var(--hot);font-weight:600}
+.qui{margin:14px 0}.qui dl{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:10px;margin:4px 0 0}.qui dt{font-size:13px;color:var(--soft)}.qui dd{margin:0;overflow-wrap:anywhere}
+#over.mem .skip{color:var(--deep)}
+.urgence{margin-top:32px;border-top:1px solid var(--lift);padding-top:12px}.urgence button{width:100%;margin-bottom:12px}

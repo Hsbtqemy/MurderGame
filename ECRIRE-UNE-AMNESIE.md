@@ -93,7 +93,7 @@ L'app les tire au sort. Dans tous les textes, `{tic:camille}` et `{objet:camille
   "sacha":   { "impression": "Cette voix te met en colère.", "phrase": "Camille ne t'a jamais pardonné.", "scene": "…" } } ]
 ```
 
-- `impression` s'affiche quand un mot juste vient de cette personne.
+- `impression` s'affiche quand un mot juste vient de cette personne, ou quand les deux joueurs s'allient. Elle ne dit pas quel est le lien.
 - `phrase` s'ajoute à la fiche, une fois le nom retrouvé.
 - `scene` est la moitié reçue lors du face-à-face.
 - Un lien avec un personnage non joué est ignoré.
@@ -107,6 +107,22 @@ Au départ, la fiche montre une silhouette et deux lignes vides. Chaque souvenir
 - `"trait"` sur chaque mot trompeur et chaque image de `sabotage` : `{ "mot": "fusée", "image": "…", "trait": "Aime les grandes fêtes" }`.
 
 Tout est facultatif, mais dès qu'un souvenir a une `fiche`, tous les autres et toutes les fausses images doivent écrire sur la fiche. Sinon, un manque trahirait lesquelles sont fausses.
+
+## Se tromper de nom
+
+`"nomLibre": true`, en haut du fichier, change la réponse de l'app : elle accepte tout nom choisi, juste ou non, et répond toujours « C'est noté. » Le joueur peut changer d'avis trois fois, toutes les 10 minutes, jusqu'à sa première accusation. Le dénouement dit qui s'est trompé.
+
+- Seuls le nom et la vie affichés (`bio`) dépendent du nom choisi. Le secret, les traits, les liens, les missions et les souvenirs viennent du vrai personnage. Les contradictions sont les seuls indices d'une erreur.
+- Il faut une `bio` sur `mort` et sur chaque absent, et `"bioHorsListe"` en haut du fichier. Écris toutes les bios sur le même ton, sans accord de genre, et sans rien qui sente la mort ou l'absence.
+- Aucun texte adressé à un personnage ne dit son propre prénom ni son nom : le vérificateur le refuse. Fais plutôt décrire chacun par les autres, avec son nom et son tic : « Alex, qui {tic:alex}, attendait sa lettre. »
+- Une lettre du corbeau arrive à tous ceux qui portent le nom visé. Si personne ne le porte, elle attend le premier qui le prendra.
+- `"epicene": true` sur un personnage, le mort ou un absent compte son nom dans les deux genres. Il n'est jamais envoyé aux téléphones.
+
+Sans `nomLibre`, l'app dit au joueur si son nom est juste.
+
+## Se dévoiler
+
+Rien à écrire dans l'histoire. Trois fois dans la partie, l'organisateur peut ouvrir un tour où chacun annonce à la table qui il est : à la moitié des cartes au dossier commun, aux trois quarts, puis quand elles y sont toutes ou dès la première accusation. L'annonce peut être fausse, et l'app ne la commente pas. Au dénouement, on lit pour chaque joueur le nom annoncé, le nom adopté et le vrai.
 
 ## Les trouvailles
 
