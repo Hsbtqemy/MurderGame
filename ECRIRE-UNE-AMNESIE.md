@@ -193,3 +193,5 @@ Une histoire peut être scellée pour un serveur précis. Le fichier obtenu n'es
 1. L'organisateur ouvre `/sceau` sur son serveur et copie la clé. Elle n'est pas secrète.
 2. L'auteur vérifie l'histoire, puis la scelle : `node outils/sceller.js mon-histoire histoire.scelle CLE`. On peut donner plusieurs clés, par exemple la sienne pour garder une copie relisible (`node outils/sceller.js --nouvelle-cle`).
 3. L'organisateur choisit « Installer une histoire » sur la page d'accueil et envoie le fichier. En cas d'erreur, l'app ne montre aucun détail de l'histoire.
+
+Un fichier `.scelle` peut aussi être livré avec le jeu, dans `scenarios/` : le serveur visé l'ouvre au démarrage, et l'histoire apparaît dans la liste. Garde le même titre d'une version à l'autre : la plus récente remplace l'ancienne, même installée à la main.

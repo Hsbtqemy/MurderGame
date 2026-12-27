@@ -16,9 +16,9 @@ const empreinte = v => createHash('sha256').update(v).digest('hex');
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 class Http extends Error { constructor(code, m) { super(m); this.code = code; } }
 
-export function demarrer({ port = 3000, hote = '127.0.0.1', donnees = path.join(RACINE, 'donnees'), cleOrga = '', dire = console.log } = {}) {
+export function demarrer({ port = 3000, hote = '127.0.0.1', livrees = path.join(RACINE, 'scenarios'), donnees = path.join(RACINE, 'donnees'), cleOrga = '', dire = console.log } = {}) {
   const stock = new Stockage(donnees), sceau = cleDuServeur(path.join(donnees, 'sceau.json')), installees = path.join(donnees, 'scenarios');
-  const scenarios = chargerScenarios([path.join(RACINE, 'scenarios'), installees], dire, sceau.privee);
+  const fermees = [], scenarios = chargerScenarios([livrees, installees], dire, sceau.privee, fermees);
   const pages = new Map();
   for (const f of fs.readdirSync(path.join(RACINE, 'public'), { recursive: true })) {
     const p = path.join(RACINE, 'public', f), type = TYPES[path.extname(f).slice(1)];
@@ -91,12 +91,13 @@ export function demarrer({ port = 3000, hote = '127.0.0.1', donnees = path.join(
     const [, , quoi, code, verbe] = morceaux, get = req.method === 'GET', post = req.method === 'POST';
     // Le corps est lu en premier : ensuite tout est synchrone, deux actions ne peuvent pas se marcher dessus.
     const a = post ? await corps(req, quoi === 'histoires' ? 3_000_000 : undefined) : null;
-    if (quoi === 'scenarios' && get) return json(res, 200, { cle: !!cleOrga,
+    if (quoi === 'scenarios' && get) return json(res, 200, { cle: !!cleOrga, fermees,
       scenarios: [...scenarios.values()].map(({ id, histoire: h }) => ({ id, titre: h.titre, min: h.personnages.filter(p => p.indispensable).length, max: h.personnages.length })) });
     if (quoi === 'histoires' && post) {
       if (!cleOrga) throw new Http(403, "Ce serveur n'a pas de clé d'organisateur : ajoute CLE_ORGA dans .env.");
       limiter(`histoire ${ip(req)}`, 10, 600_000); verifierCle(a);
       let s; try { s = lireScelle(String(a.contenu ?? ''), sceau.privee); } catch (e) { throw new Http(400, e.message); }
+      if (scenarios.get(s.id)?.date > s.date) throw new Http(409, 'Le site a déjà une version plus récente de cette histoire.');
       fs.mkdirSync(installees, { recursive: true });
       const f = path.join(installees, `${s.id}.scelle`); fs.writeFileSync(`${f}.tmp`, String(a.contenu), { mode: 0o600 }); fs.renameSync(`${f}.tmp`, f);
       scenarios.set(s.id, s);

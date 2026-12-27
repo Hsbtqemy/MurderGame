@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { demarrer } from '../serveur/index.js';
+import { sceller, nouvelleCle } from '../serveur/sceau.js';
 
 const donnees = fs.mkdtempSync(path.join(os.tmpdir(), 'jeu-'));
 const options = { port: 0, donnees, cleOrga: 'cle-de-test', dire: () => {} };
@@ -74,4 +75,26 @@ test('la vérité est tirée au sort, et rien ne la montre à l\'organisateur', 
   }
   assert.equal(coupables.size, 2); // une chance sur 500 000 de tirer vingt fois la même
   assert.equal(reponses.size, 1); assert.equal(cartes.size, 1);
+});
+
+test('une histoire scellée livrée avec le jeu apparaît seule, la plus récente gagne, et une clé changée se voit', async t => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'jeu-')), livrees = path.join(d, 'livrees'), donnees = path.join(d, 'donnees'), cle = nouvelleCle(), dits = [];
+  fs.mkdirSync(livrees); fs.mkdirSync(donnees); fs.writeFileSync(path.join(donnees, 'sceau.json'), JSON.stringify(cle));
+  const refuge = JSON.parse(fs.readFileSync(new URL('../scenarios/refuge/scenario.json', import.meta.url)));
+  const version = (question, date, pour = cle) => { const s = JSON.parse(sceller(JSON.stringify({ ...refuge, titre: 'Secret', question }), [pour.publique])); if (date) s.date = date; else delete s.date; return JSON.stringify(s); };
+  const lancer = async f => { const s = await demarrer({ port: 0, livrees, donnees, cleOrga: 'k', dire: x => dits.push(x) }); try { return await f(new Telephone(s.port)); } finally { await s.arreter(); } };
+  const liste = () => lancer(async p => (await p.appel('/api/scenarios')).texte);
+  const question = () => lancer(async p => { const r = await p.appel('/api/parties', { scenario: 's-secret', nom: 'Hugo', cle: 'k' }); return JSON.parse(fs.readFileSync(path.join(donnees, 'parties', `${r.texte.code}.json`))).histoire.question; });
+  const poser = (ou, v) => { fs.mkdirSync(ou, { recursive: true }); fs.writeFileSync(path.join(ou, ou === livrees ? 'secret.scelle' : 's-secret.scelle'), v); };
+  const installees = path.join(donnees, 'scenarios');
+  poser(installees, version('à la main')); poser(livrees, version('livrée')); let l = await liste();
+  assert.deepEqual(l.scenarios.map(x => x.id), ['s-secret']); assert.deepEqual(l.fermees, []); assert.equal(await question(), 'livrée');
+  poser(livrees, version('nouvelle', 200)); assert.equal(await question(), 'nouvelle');
+  poser(installees, version('main récente', 300)); assert.equal(await question(), 'main récente');
+  await lancer(async p => { const r = await p.appel('/api/histoires', { contenu: version('vieille', 100), cle: 'k' }); assert.equal(r.code, 409); assert.equal((await p.appel('/api/histoires', { contenu: version('encore', 400), cle: 'k' })).code, 201); });
+  assert.equal(await question(), 'encore');
+  // Une autre clé, puis un fichier abîmé : la page le dit, sans rien montrer du contenu.
+  fs.rmSync(installees, { recursive: true }); poser(livrees, version('x', 500, nouvelleCle())); l = await liste();
+  assert.deepEqual(l, { cle: true, fermees: [{ nom: 'secret', cle: true }], scenarios: [] }); assert.match(dits.join(), /autre clé/);
+  const casse = JSON.parse(version('x', 500)); casse.contenu = casse.contenu.slice(0, -8) + 'AAAAAAAA'; poser(livrees, JSON.stringify(casse)); assert.deepEqual((await liste()).fermees, [{ nom: 'secret', cle: false }]);
 });
