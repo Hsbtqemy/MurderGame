@@ -1,0 +1,221 @@
+{
+  "mode": "amnesie",
+  "titre": "Le refuge du col Blanc",
+  "intro": "Un matin de tempête, dans un refuge de montagne. Le poêle a fumé toute la nuit. Dans la remise, quelqu'un est mort. Et personne ne sait plus son propre nom.",
+  "reveil": "Tu te réveilles dans une salle froide. Tu ne sais plus qui tu es. Les autres non plus.",
+  "question": "Qui a tué ?",
+  "depot": "Laissé sous la couverture",
+  "personnages": [
+    {
+      "id": "camille", "nom": "Camille Roche", "indispensable": true,
+      "image": "Une porte qui bat, et du froid sur tes mains.",
+      "bio": "Tu guides des groupes en montagne depuis quinze ans. Tu dors au refuge un soir sur trois.",
+      "secret": "Tu n'as plus de licence de guide. Dominique le savait, et te laissait travailler contre de l'argent.",
+      "missions": ["Fais croire à quelqu'un que la tempête finit ce soir.", "Obtiens que deux personnes regardent le plafond avec toi."],
+      "autresLiens": [{ "avec": "dominique", "phrase": "Chaque mois, tu payais son silence. Dans sa poche, toujours {objet:dominique}." }, { "avec": "alix", "phrase": "Alix devait te remplacer ce week-end." }],
+      "identite": [
+        { "id": "camille-ciel", "theme": "ciel", "sensation": "Il y avait quelque chose, là-haut.",
+          "crans": ["Deux silhouettes dehors, la tête levée.", "Ton doigt montre un point dans le noir.", "Tu montrais les constellations à Sacha, qui {tic:sacha}. C'est ton métier de guide."],
+          "coeur": ["étoile"], "voisins": ["nuage", "lune", "nuit"],
+          "trompeurs": [{ "mot": "fusée", "image": "Un feu d'artifice. Les gens criaient." }] },
+        { "id": "camille-feu", "theme": "feu", "sensation": "Une odeur te pique encore la gorge.",
+          "crans": ["Quelque chose rougeoie dans le noir.", "Tu souffles doucement, à genoux.", "Tu rallumais le poêle du refuge, comme un soir sur trois. Sur ta veste, un badge : « Roche, guide »."],
+          "coeur": ["allumette"], "voisins": ["braise", "fumée", "cendre"] }
+      ],
+      "souvenirs": [{ "id": "c1", "titre": "La porte de la remise", "texte": "Vers deux heures, tu as vu une lumière sous la porte de la remise. Deux voix s'y disputaient.", "besoin": ["CADENAS"] }],
+      "relais": { "besoin": ["CADENAS"], "texte": "Une note griffonnée : « Deux voix dans la remise, à deux heures. »" }
+    },
+    {
+      "id": "sacha", "nom": "Sacha Vidal", "indispensable": true,
+      "image": "Du blanc partout. Plus aucun bruit.",
+      "bio": "Tu joues de la guitare dans les refuges, l'hiver. Tu viens ici chaque année à la même date.",
+      "secret": "Ton frère est mort sous une avalanche, tout près d'ici. Dominique n'avait pas fermé la piste.",
+      "missions": ["Fais fredonner un air à quelqu'un.", "Apprends où quelqu'un a grandi."],
+      "autresLiens": [{ "avec": "dominique", "phrase": "Tu attends des excuses depuis dix ans." }],
+      "identite": [
+        { "id": "sacha-neige", "theme": "neige", "sensation": "Un poids énorme, puis plus rien.",
+          "crans": ["Tout est blanc, et quelqu'un appelle.", "Tu creuses avec tes mains.", "L'avalanche a emporté ton frère. Tu criais son nom : Vidal, comme toi."],
+          "coeur": ["avalanche"], "voisins": ["corde", "silence", "piste"] },
+        { "id": "sacha-musique", "theme": "musique", "sensation": "Tes doigts bougent tout seuls.",
+          "crans": ["Des gens assis en rond t'écoutent.", "Tes doigts cherchent un accord.", "Tu jouais de la guitare au coin du poêle. Camille, qui {tic:camille}, t'a crié : « Encore une, Sacha ! »"],
+          "coeur": ["guitare"], "voisins": ["chanson", "bois", "braise"],
+          "trompeurs": [{ "mot": "signature", "image": "Un stylo dans ta main. Tu écris sans t'arrêter." }] }
+      ],
+      "souvenirs": [{ "id": "s1", "titre": "Le piolet", "texte": "", "besoin": ["PIOLET", "RADIO"] }]
+    },
+    {
+      "id": "lou", "nom": "Lou Ferrand", "indispensable": true,
+      "image": "De l'eau noire, et une lumière sur l'autre rive.",
+      "bio": "Tu portes le courrier dans toute la vallée. L'hiver, tu montes jusqu'au refuge à pied.",
+      "secret": "Tu ouvres les lettres des autres. Tu as lu celle que Dominique allait envoyer aux gendarmes.",
+      "missions": ["Fais lire quelque chose à voix haute à quelqu'un.", "Donne une information fausse, et entends-la revenir."],
+      "autresLiens": [{ "avec": "dominique", "phrase": "Tu gardes une lettre de sa main, jamais distribuée." }],
+      "identite": [
+        { "id": "lou-eau", "theme": "eau", "sensation": "Tes pieds se souviennent d'un sol qui bouge.",
+          "crans": ["Quelque chose craque sous toi.", "Tu avances sans respirer.", "Chaque hiver, tu traverses le lac gelé avec ton sac de courrier."],
+          "coeur": ["lac"], "voisins": ["glace", "barque", "silence"] },
+        { "id": "lou-lettre", "theme": "courrier", "sensation": "Un bruit de papier, tout près.",
+          "crans": ["Quelqu'un attend, la main tendue.", "Tu lis un nom qui n'est pas le tien.", "Tu triais des enveloppes. Sur ta sacoche : « L. Ferrand, courrier »."],
+          "coeur": ["enveloppe"], "voisins": ["timbre", "encre", "signature"],
+          "trompeurs": [{ "mot": "billet", "image": "Une liasse d'argent que tu comptes très vite." }] }
+      ],
+      "souvenirs": [{ "id": "l1", "titre": "La lettre", "texte": "La lettre de Dominique parlait d'argent disparu, et d'une vieille faute à avouer. Deux personnes avaient donc peur ce soir-là. L'une {tic:alex}, l'autre {tic:sacha}.", "besoin": ["REGISTRE"] }]
+    },
+    {
+      "id": "alex", "nom": "Alex Morin", "indispensable": true,
+      "image": "Un bruit de métal. Quelque chose se referme.",
+      "bio": "Tu tiens les comptes du refuge depuis trois saisons.",
+      "secret": "Tu as pris de l'argent dans la caisse, plusieurs fois. Dominique venait de le comprendre.",
+      "missions": ["Fais-toi offrir quelque chose.", "Fais dire un chiffre à trois personnes."],
+      "autresLiens": [{ "avec": "dominique", "phrase": "Dominique t'avait donné jusqu'au matin pour rendre l'argent." }],
+      "identite": [
+        { "id": "alex-argent", "theme": "argent", "sensation": "Un déclic. Ton cœur bat trop vite.",
+          "crans": ["Tu écoutes si quelqu'un arrive.", "Tes doigts tournent une molette.", "Tu ouvrais le coffre du refuge. Personne d'autre n'a la combinaison. Une voix t'appelle : « Alex ? »"],
+          "coeur": ["coffre"], "voisins": ["billet", "clé", "encre"] },
+        { "id": "alex-pente", "theme": "neige", "sensation": "Du vent sur tes joues, et un rire.",
+          "crans": ["Tout va très vite.", "Quelqu'un s'accroche à ton dos.", "Tu descendais en luge avec ta fille. Au dos du siège, ton nom peint en rouge : Morin."],
+          "coeur": ["luge"], "voisins": ["glace", "corde", "bois"],
+          "trompeurs": [{ "mot": "lune", "image": "Une route vide, la nuit. Tu fuis quelqu'un." }] }
+      ],
+      "souvenirs": [{ "id": "a1", "titre": "La caisse", "texte": "", "besoin": ["PIOLET", "RADIO"] }]
+    },
+    {
+      "id": "charlie", "nom": "Charlie Besson",
+      "image": "Une grande cuillère, et de la vapeur.",
+      "bio": "Tu fais la cuisine au refuge. Ta soupe est connue dans toute la vallée.",
+      "secret": "Hier soir, tu as mis un somnifère dans la soupe, pour dormir enfin en paix.",
+      "missions": ["Fais goûter quelque chose à quelqu'un.", "Fais parler deux personnes de leur enfance."],
+      "autresLiens": [{ "avec": "dominique", "phrase": "Dominique voulait fermer ta cuisine." }],
+      "identite": [
+        { "id": "charlie-soupe", "theme": "cuisine", "sensation": "Une chaleur sur ton visage.",
+          "crans": ["Quelque chose bout.", "Tu goûtes, puis tu remues encore.", "Tu servais ta soupe à tout le refuge. Quelqu'un a crié : « Merci Charlie ! »"],
+          "coeur": ["soupe"], "voisins": ["sel", "fumée", "marmite"] },
+        { "id": "charlie-cave", "theme": "ombre", "sensation": "Tu descends, une main contre le mur.",
+          "crans": ["Des marches, dans le noir.", "Une flamme tremble devant toi.", "Tu cherchais du vin à la cave, lanterne en main. Sur la caisse : « Réserve Besson »."],
+          "coeur": ["lanterne"], "voisins": ["cendre", "clé", "nuit"] }
+      ],
+      "souvenirs": [{ "id": "h1", "titre": "Les bols", "texte": "Deux bols de soupe sont restés pleins hier soir. Deux personnes n'ont donc pas dormi.", "besoin": ["GANT"] }]
+    },
+    {
+      "id": "morgan", "nom": "Morgan Leroy", "horsListe": true,
+      "image": "Un quai désert. Tu regardes derrière toi.",
+      "bio": "Tu fais des photos pour un journal. Personne ne t'attendait au refuge.",
+      "secret": "Tu enquêtes sur Dominique et sur une avalanche vieille de dix ans. Ton nom n'est pas sur la liste.",
+      "missions": ["Convaincs quelqu'un que vous vous connaissez déjà.", "Prends une photo de groupe."],
+      "autresLiens": [{ "avec": "dominique", "phrase": "Dominique avait accepté de tout te raconter ce matin." }],
+      "identite": [
+        { "id": "morgan-train", "theme": "voyage", "sensation": "Un grondement, sous tes pieds.",
+          "crans": ["Une foule te bouscule.", "Tu serres un sac contre toi.", "Tu descendais du dernier train, sans prévenir personne. Aucune chambre à ton nom."],
+          "coeur": ["valise"], "voisins": ["train", "timbre", "piste"] },
+        { "id": "morgan-photo", "theme": "image", "sensation": "Un petit bruit sec, et tout s'arrête.",
+          "crans": ["Quelqu'un te demande de partir.", "Tu regardes par un trou minuscule.", "Tu photographiais le refuge en cachette, pour ton journal. Tu n'avais pas d'invitation."],
+          "coeur": ["photo"], "voisins": ["ombre", "cadre", "nuage"] }
+      ],
+      "souvenirs": [{ "id": "m1", "titre": "La dernière photo", "texte": "Sur ta dernière photo, une silhouette entre dans la remise. Une main porte un gant, l'autre non.", "besoin": ["GANT"] }]
+    }
+  ],
+  "mort": { "id": "dominique", "nom": "Dominique Vial" },
+  "absents": [{ "id": "alix", "nom": "Alix Moreau" }, { "id": "claude", "nom": "Claude Perrin" }],
+  "tics": [
+    { "toi": "Tu comptes les gens à voix basse.", "autre": "compte toujours les gens" },
+    { "toi": "Tu touches le bois avant de t'asseoir.", "autre": "touche du bois avant de s'asseoir" },
+    { "toi": "Tu répètes le dernier mot qu'on te dit.", "autre": "répète le dernier mot qu'on lui dit" },
+    { "toi": "Tu regardes sans cesse la porte.", "autre": "regarde sans cesse la porte" },
+    { "toi": "Tu te frottes le poignet quand tu réfléchis.", "autre": "se frotte le poignet pour réfléchir" },
+    { "toi": "Tu ranges tout ce qui traîne.", "autre": "range tout ce qui traîne" },
+    { "toi": "Tu sens ton verre avant de boire.", "autre": "sent son verre avant de boire" }
+  ],
+  "objets": [
+    { "toi": "Une bague trop grande.", "autre": "une bague trop grande" },
+    { "toi": "Un ticket de train déchiré.", "autre": "un ticket de train déchiré" },
+    { "toi": "Un bouton rouge.", "autre": "un bouton rouge" },
+    { "toi": "Une clé sans étiquette.", "autre": "une clé sans étiquette" },
+    { "toi": "Un dé à six faces, toutes vides.", "autre": "un dé aux faces vides" },
+    { "toi": "Un ruban bleu, noué trois fois.", "autre": "un ruban bleu noué trois fois" },
+    { "toi": "Une pièce percée.", "autre": "une pièce percée" }
+  ],
+  "themes": {
+    "ciel": ["arc-en-ciel", "horizon", "soleil", "orage"], "feu": ["flamme", "poêle", "bougie", "incendie"], "neige": ["flocon", "montagne", "ski", "froid"],
+    "musique": ["accord", "note", "piano", "concert"], "eau": ["rivière", "mer", "pluie", "bateau"], "courrier": ["lettre", "facteur", "papier", "adresse"],
+    "argent": ["monnaie", "banque", "dette", "caisse"], "cuisine": ["pain", "four", "cuillère", "repas"], "ombre": ["cave", "escalier", "noir", "vin"],
+    "voyage": ["gare", "route", "bagage", "départ"], "image": ["appareil", "portrait", "journal", "film"]
+  },
+  "liens": [
+    { "entre": ["camille", "sacha"],
+      "camille": { "impression": "Cette voix te serre le cœur.", "phrase": "Tu guidais le groupe, le jour où le frère de Sacha est mort.", "scene": "Sacha hurle dans la neige. Tu savais que la piste devait fermer. Tu te tais." },
+      "sacha": { "impression": "Cette voix te met en colère.", "phrase": "Camille guidait le groupe, le jour de l'avalanche.", "scene": "Tu cries dans la neige. Camille baisse les yeux, et ne répond pas." } },
+    { "entre": ["camille", "lou"],
+      "camille": { "impression": "Cette voix te rassure.", "phrase": "Lou connaît ton secret, et ne l'a jamais dit.", "scene": "Lou te tend une lettre déjà ouverte. C'est la fin de ta licence. Vous la brûlez ensemble." },
+      "lou": { "impression": "Tu ferais tout pour cette voix.", "phrase": "Tu protèges Camille depuis des années.", "scene": "Tu donnes la lettre à Camille. Le papier brûle. Vous riez trop fort." } },
+    { "entre": ["camille", "alex"],
+      "camille": { "impression": "Tu te méfies de cette voix.", "phrase": "Alex tenait la liste de tes paiements.", "scene": "Alex compte tes billets deux fois, puis en glisse un dans sa poche." },
+      "alex": { "impression": "Cette voix te gêne.", "phrase": "Camille sait que tu prends dans la caisse.", "scene": "Tu comptes les billets de Camille. Tu en gardes un. Son regard s'arrête sur ta poche." } },
+    { "entre": ["sacha", "lou"],
+      "sacha": { "impression": "Cette voix te calme.", "phrase": "Lou t'apporte des fleurs chaque hiver, pour ton frère.", "scene": "Au bord du lac, Lou pose des fleurs sur la glace, sans un mot." },
+      "lou": { "impression": "Cette voix te rend triste.", "phrase": "Tu as aimé le frère de Sacha, en secret.", "scene": "Tu poses des fleurs sur la glace. Sacha te demande pourquoi. Tu mens." } },
+    { "entre": ["sacha", "alex"],
+      "sacha": { "impression": "Cette voix te fait sourire.", "phrase": "Alex te doit de l'argent, et te fait rire.", "scene": "Alex promet de tout te rendre dimanche. Vous trinquez. C'est la troisième fois." },
+      "alex": { "impression": "Cette voix te donne envie de fuir.", "phrase": "Tu as emprunté beaucoup à Sacha.", "scene": "Tu promets l'argent pour dimanche. Sacha te croit. Tu n'as rien." } },
+    { "entre": ["lou", "alex"],
+      "lou": { "impression": "Cette voix sonne faux.", "phrase": "Alex reçoit des lettres de la banque. Tu les as lues.", "scene": "Alex t'arrache une lettre des mains. Le cachet est déjà rompu." },
+      "alex": { "impression": "Cette voix en sait trop.", "phrase": "Lou lit ton courrier, tu en as la certitude.", "scene": "Tu reprends ta lettre à Lou. Quelqu'un l'a déjà ouverte." } },
+    { "entre": ["charlie", "sacha"],
+      "charlie": { "impression": "Cette voix te donne faim.", "phrase": "Sacha joue pour toi pendant que tu cuisines.", "scene": "Sacha joue dans ta cuisine, puis demande où Dominique range ses outils." },
+      "sacha": { "impression": "Cette voix sent le pain chaud.", "phrase": "Charlie te nourrit sans te faire payer.", "scene": "Tu joues dans la cuisine. Tu demandes à Charlie où sont les outils." } },
+    { "entre": ["charlie", "alex"],
+      "charlie": { "impression": "Cette voix t'agace.", "phrase": "Alex refuse toujours tes dépenses.", "scene": "Alex déchire ta liste de courses. La caisse est vide, dit sa voix trop aiguë." },
+      "alex": { "impression": "Cette voix te fatigue.", "phrase": "Charlie demande sans cesse où va l'argent.", "scene": "Tu déchires la liste de Charlie. Tu dis que la caisse est vide. C'est vrai." } },
+    { "entre": ["morgan", "lou"],
+      "morgan": { "impression": "Tu as déjà lu cette voix.", "phrase": "Lou t'a écrit, sans signer.", "scene": "Lou te glisse une photo de l'avalanche, et te demande d'oublier son visage." },
+      "lou": { "impression": "Cette voix te fait peur.", "phrase": "Tu as fait venir Morgan ici, par une lettre anonyme.", "scene": "Tu donnes la photo à Morgan. Tu trembles." } },
+    { "entre": ["morgan", "camille"],
+      "morgan": { "impression": "Cette voix te cache quelque chose.", "phrase": "Tu as retrouvé l'ancienne licence de Camille.", "scene": "Tu montres un papier à Camille. Son visage change d'un coup." },
+      "camille": { "impression": "Tu voudrais que cette voix se taise.", "phrase": "Morgan a cherché ton nom dans les archives.", "scene": "Morgan te montre ta licence annulée. Tu proposes de l'argent." } },
+    { "entre": ["charlie", "morgan"],
+      "charlie": { "impression": "Cette voix n'est pas d'ici.", "phrase": "Tu caches Morgan dans la réserve depuis deux jours.", "scene": "Tu portes un bol à Morgan, dans la réserve. Vous parlez tout bas." },
+      "morgan": { "impression": "Cette voix te protège.", "phrase": "Charlie te cache dans la réserve.", "scene": "Charlie t'apporte un bol. Tu promets de partir après l'interview." } }
+  ],
+  "indices": [
+    { "mot": "REGISTRE", "titre": "Le registre du refuge", "texte": "Dernière ligne, de la main du gardien : « Demain, je dis tout. Pour la caisse, et pour l'avalanche. »" },
+    { "mot": "CADENAS", "titre": "Le cadenas de la remise", "texte": "Il a été ouvert avec la bonne clé. La victime a laissé entrer quelqu'un." },
+    { "mot": "PIOLET", "titre": "Le piolet essuyé", "texte": "On l'a nettoyé, puis remis à sa place. Dans la poche du corps, à côté : {objet:dominique}." },
+    { "mot": "GANT", "titre": "Le gant dans le conduit", "texte": "" },
+    { "mot": "RADIO", "titre": "La radio du gardien", "texte": "" }
+  ],
+  "questions": ["Qui suis-je ?", "Qui est qui ?", "Qui est mort ?", "Pourquoi avons-nous tout oublié ?", "Qui a tué, et pourquoi ?"],
+  "missionCoupable": "Fais soupçonner quelqu'un d'autre par au moins deux personnes.",
+  "versions": [
+    {
+      "id": "avalanche", "coupables": ["sacha"],
+      "denouement": [
+        "Le corps de la remise est celui de Dominique Vial, qui gardait le refuge.",
+        "Cette nuit-là, Dominique a avoué à Sacha n'avoir jamais fermé la piste. Sacha a pris le piolet.",
+        "Pour gagner du temps, Sacha a bouché le conduit du poêle avec un gant. La fumée a effacé la mémoire de tout le monde, la sienne aussi."
+      ],
+      "indices": {
+        "GANT": { "texte": "Il bouchait le poêle. C'est lui qui a volé vos mémoires. Le bout des doigts est usé, comme par des cordes." },
+        "RADIO": { "texte": "Le dernier message enregistré, à deux heures : « Je lui dois la vérité, depuis dix ans. »" }
+      },
+      "personnages": {
+        "sacha": { "souvenirs": [{ "id": "s1", "titre": "Le piolet", "texte": "Dominique a dit : « Je savais, pour la piste. » Le piolet était à portée de main. C'est toi.", "besoin": ["PIOLET", "RADIO"], "coupable": true }] },
+        "alex": { "souvenirs": [{ "id": "a1", "titre": "La caisse", "texte": "À deux heures, tu remettais l'argent dans le coffre. Tu as entendu un cri, et tu n'as pas bougé.", "besoin": ["PIOLET", "RADIO"] }] }
+      }
+    },
+    {
+      "id": "caisse", "coupables": ["alex"],
+      "denouement": [
+        "Le corps de la remise est celui de Dominique Vial, qui gardait le refuge.",
+        "Cette nuit-là, Dominique a refusé un dernier délai. Alex a pris le piolet.",
+        "Pour gagner du temps, Alex a bouché le conduit du poêle avec un gant. La fumée a effacé la mémoire de tout le monde, la sienne aussi."
+      ],
+      "indices": {
+        "GANT": { "texte": "Il bouchait le poêle. C'est lui qui a volé vos mémoires. Il est taché d'encre, comme par des comptes." },
+        "RADIO": { "texte": "Le dernier message enregistré, à deux heures : « Le délai est passé. J'appelle les gendarmes. »" }
+      },
+      "personnages": {
+        "sacha": { "souvenirs": [{ "id": "s1", "titre": "Le piolet", "texte": "Dominique t'a enfin demandé pardon, à une heure. Tu as pleuré dehors, dans la neige. Puis tu as entendu un cri.", "besoin": ["PIOLET", "RADIO"] }] },
+        "alex": { "souvenirs": [{ "id": "a1", "titre": "La caisse", "texte": "Dominique a pris la radio pour t'accuser. Le piolet était à portée de main. C'est toi.", "besoin": ["PIOLET", "RADIO"], "coupable": true }] }
+      }
+    }
+  ]
+}

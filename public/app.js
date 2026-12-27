@@ -1,4 +1,5 @@
 // Interface d'un joueur. E = ce que le serveur nous envoie (jamais les secrets des autres), K = le carnet, qui n'appartient qu'à nous.
+import { amnesie } from './amnesie.js';
 const $ = q => document.querySelector(q);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const s = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`;
@@ -8,13 +9,15 @@ const COMME = new URLSearchParams(location.search).get('comme');
 /* ---------- État local ---------- */
 let E = null, K = null, accueil = null, infos = null, ecran = CODE ? 'charge' : 'accueil';
 let tab = 'moi', sub = 'ind', view = 'gens', from = null, to = null, open1 = null, comp = false, help = null, pick = null;
-let wiz = null, decouverte = false, cache = false, msg = '', sur = null, horsLigne = false, finMot = 0, cles = {}, creer = false;
+let wiz = null, decouverte = false, cache = false, msg = '', sur = null, horsLigne = false, finMot = 0, cles = {}, creer = false, installer = false;
 
 const KINDS = ['Entendu', 'Vu', 'Doute', 'Preuve'], TAGS = ['A menti', 'A un mobile', 'A un alibi', 'Cache quelque chose', 'Se contredit', 'Coopère'];
 const LINKS = { protege: ['protège', '#a8d5e2'], veut: ['en veut à', '#ff7657'], ment: ['ment à', '#ffd9a8'], allie: ['est de mèche avec', '#f1f6f7'] };
 const blank = () => ({ x: '', k: 'Entendu', who: [], q: '', c: '' });
-const carnetVide = () => ({ notes: [], ans: {}, links: [], tags: {}, mark: {}, goal: {}, wrong: {}, why: '', draft: blank() });
+const carnetVide = () => ({ notes: [], ans: {}, links: [], tags: {}, mark: {}, goal: {}, wrong: {}, noms: {}, why: '', draft: blank() });
 const RULES = {
+  dire: "Place-les naturellement. Ils réveillent peut-être la mémoire de quelqu'un.",
+  entendre: "Le mot compte seulement s'il vient de la bonne personne. Trois essais sans effet, et il faut attendre.",
   mot: "Glisse ce mot dans une conversation. Cinq minutes sans être dénoncé, c'est gagné.",
   signe: 'Fais le signe discrètement. Si quelqu\'un y répond, échangez vos mots de passe et entre le sien ici.',
   ally: 'Un seul allié à la fois. Vous partagez les indices que vous trouvez. Si tu trahis, tu reçois encore les siens, mais les tiens ne partent plus.',
@@ -41,7 +44,12 @@ function recevoir(v) {
     if (decouverte) { v.moi.decouvert = true; setTimeout(() => agir('decouvert'), 500); } else if (wiz === null) wiz = 0;
   }
   clearTimeout(finMot);
-  if (v.moi?.mot.etat === 'encours') { v.moi.mot.fin = Date.now() + v.moi.mot.reste; finMot = setTimeout(charger, v.moi.mot.reste + 500); }
+  if (v.moi && v.mode === 'amnesie') {
+    // Le serveur donne des durées : on les change en heures de fin, puis on redemande l'état à la première échéance.
+    const attentes = ['saisie', 'nomApres', 'faceApres'].filter(k => v.moi[k] > 0).map(k => { const d = v.moi[k]; v.moi[k] = Date.now() + d; return d; });
+    if (attentes.length) finMot = setTimeout(charger, Math.min(...attentes) + 500);
+  }
+  if (v.moi?.mot?.etat === 'encours') { v.moi.mot.fin = Date.now() + v.moi.mot.reste; finMot = setTimeout(charger, v.moi.mot.reste + 500); }
   return true;
 }
 const enCours = new Set();
@@ -72,6 +80,7 @@ async function perdu() {
 }
 
 /* Le serveur pousse chaque changement. Le téléphone se met en veille souvent : on se reconnecte au retour. */
+let pickMort = null;
 let source = null, dernier = 0;
 function ecouter() {
   source?.close();
@@ -150,7 +159,8 @@ const V = {
     ${a?.cle ? '<label for="i-cle">Clé d\'organisateur</label><input type="text" id="i-cle" autocomplete="off" autocapitalize="off" spellcheck="false">' : ''}
     <label class="chk"><input type="checkbox" id="i-joue" checked><span>Je joue aussi</span></label>
     <label class="chk"><input type="checkbox" id="i-essai"><span>Partie d'essai, avec des joueurs fictifs</span></label>
-    ${erreur()}<button class="go">Créer</button></form>` : `${erreur()}<button class="line" id="b-creer" style="width:100%;margin-top:24px">Créer une partie</button>`}`;
+    ${erreur()}<button class="go">Créer</button></form>
+    ${!a?.cle ? '' : installer ? `<h2>Installer une histoire</h2><form id="f-histoire" class="pile"><label for="i-fichier">Fichier scellé</label><input type="file" id="i-fichier"><label for="i-cle2">Clé d'organisateur</label><input type="text" id="i-cle2" autocomplete="off" autocapitalize="off" spellcheck="false"><p class="err" role="status"></p><button class="ice">Installer</button></form>` : '<button class="line" id="b-installer" style="width:100%;margin-top:24px">Installer une histoire</button>'}` : `${erreur()}<button class="line" id="b-creer" style="width:100%;margin-top:24px">Créer une partie</button>`}`;
   },
   rejoindre: () => `${infos.couverture ? `<img class="hero" src="${esc(infos.couverture)}" alt="">` : ''}<h1 style="margin-top:22px">${esc(infos.titre)}</h1><p style="margin-top:12px">${esc(infos.intro)}</p>
     <form id="f-join"><label for="i-name">Ton prénom</label><input type="text" id="i-name" maxlength="20" autocomplete="given-name">${erreur()}<button class="go">Rejoindre la partie</button></form>
@@ -159,7 +169,7 @@ const V = {
     const n = E.salle.filter(m => m.joue).length;
     return `<h1 style="margin:24px 0 8px">Salle d'attente</h1><p class="code">${E.code}</p><button class="ice" id="b-inviter" style="width:100%">Inviter</button><p class="stat" style="margin-top:20px">${s(n, 'joueur')}, de ${E.min} à ${E.max}</p>
     <ul>${E.salle.map(m => `<li class="lk"><i class="${m.enLigne ? 'on' : 'off'}"></i><span>${esc(m.nom)}${m.orga ? ' <span class="soft">organise</span>' : ''}${m.enLigne ? '' : ' <span class="soft">déconnecté</span>'}</span>${E.toi.orga && m.id !== E.toi.id ? `<button data-retirer="${m.id}">${confirmer('r' + m.id, 'Retirer', 'Confirmer')}</button>` : ''}</li>`).join('')}</ul>${erreur()}
-    ${E.toi.orga ? `${E.essai && n < E.max ? '<button class="line" id="b-fictif" style="width:100%;margin-bottom:12px">Ajouter un joueur fictif</button>' : ''}<button class="go" id="b-launch" ${n < E.min ? 'disabled' : ''}>Lancer la partie</button><p style="margin-top:12px"><a class="btn" href="/p/${E.code}/cartes" target="_blank">Cartes à imprimer</a></p>` : `<p class="soft">En attente du lancement</p>`}`;
+    ${E.toi.orga ? `${E.essai && n < E.max ? '<button class="line" id="b-fictif" style="width:100%;margin-bottom:12px">Ajouter un joueur fictif</button>' : ''}${E.mode === 'amnesie' && n < E.max ? `<label for="i-attendus">Retardataires attendus</label><select id="i-attendus" data-garde style="margin-bottom:12px">${Array.from({ length: E.max - n + 1 }, (_, i) => `<option value="${i}">${i || 'Aucun'}</option>`).join('')}</select>` : ''}<button class="go" id="b-launch" ${n < E.min ? 'disabled' : ''}>Lancer la partie</button><p style="margin-top:12px"><a class="btn" href="/p/${E.code}/cartes" target="_blank">Cartes à imprimer</a></p>` : `<p class="soft">En attente du lancement</p>`}`;
   },
   moi: () => {
     const m = E.moi, c = P(m.id);
@@ -214,6 +224,7 @@ const V = {
     const f = E.fin, k = f.coupables, bon = k.reduce((n, i) => n + (f.voix[i] ?? 0), 0), moi = E.moi, coupable = moi && k.includes(moi.id), ok = moi && k.includes(moi.accuse);
     return `${k.map((i, n) => `<div class="who" style="margin-top:28px">${face(i)}<div><h1 style="font-size:34px">${n ? 'Et' : "C'était"} ${nom(i)}</h1></div></div>`).join('')}
     <div class="paper ${coupable || ok ? 'ice-p' : ''}">${moi ? `<h3>${coupable ? (bon * 2 > f.total ? 'Tu as été démasqué' : "Tu t'en sors") : ok ? 'Tu avais raison' : `Tu accusais ${nom(moi.accuse)}`}</h3>` : ''}<p>${s(bon, 'accusation')} sur ${f.total} ${bon > 1 ? 'visaient' : 'visait'} juste.${f.enAttente ? ` ${f.enAttente > 1 ? `${f.enAttente} joueurs n'ont` : "1 joueur n'a"} pas encore accusé : pas de spoiler.` : ''}</p></div>
+    ${f.identites ? `<h2>Qui était qui</h2>${f.identites.map(x => `<p><b>${nom(x.id)}</b> était ${esc(x.nom)}</p>`).join('')}<p>Dans la liste, la victime était <b>${esc(f.mort)}</b>.${moi?.accuseMort ? (moi.accuseMort === f.mort ? ' Tu avais trouvé.' : ` Tu pensais à ${esc(moi.accuseMort)}.`) : ''}</p>` : ''}
     <h2>Ce qui s'est passé</h2>${f.texte.map(t => `<p>${esc(t)}</p>`).join('')}
     <h2>Côté missions</h2>${f.scores.map(x => `<p><b>${nom(x.id)}</b> : ${s(x.n, 'réussie')}</p>`).join('')}${f.trahisons.map(x => `<p><b>${nom(x.de)}</b> a trahi son alliance avec <b>${nom(x.a)}</b>.</p>`).join('')}
     <h2>Les accusations</h2>${Object.entries(f.voix).sort((a, b) => b[1] - a[1]).map(([i, n]) => `<div class="pers">${face(i)}<div><h3>${nom(i)}</h3><p>${n} voix</p></div></div>`).join('')}`;
@@ -232,6 +243,8 @@ const V = {
 
 /* ---------- Carnet ---------- */
 const note = n => `<div class="note"><div class="row"><b>${esc(n.k)}</b><small>${heure(n.t)}</small></div><p>${esc(n.x)}</p>${n.who.length || n.q !== '' || n.c ? `<div class="refs">${n.who.filter(P).map(i => `<span>${face(i)}${prenom(i)}</span>`).join('')}${n.q !== '' ? `<span>${esc(E.questions[n.q])}</span>` : ''}${n.c && indice(n.c) ? `<span>${esc(indice(n.c).titre)}</span>` : ''}</div>` : ''}<div class="row"><button data-edit="${n.id}">Modifier</button><button data-del="${n.id}">${confirmer('n' + n.id, 'Effacer', 'Effacer pour de bon')}</button></div></div>`;
+const { V: VA, WIZ: WIZA, hypothese } = amnesie({ E: () => E, K: () => K, choix: () => pick, cles: () => cles, esc, s, nom, face, autres, avis, chk, erreur, journal, dossier: i => dossier(i), confirmer, hd, fin: () => V.fin(), P });
+const estAmnesie = () => E?.mode === 'amnesie', etapes = () => estAmnesie() ? WIZA : WIZ;
 const liste = (l, vide) => l.length ? l.slice().reverse().map(note).join('') : vide ? `<p class="soft">${vide}</p>` : '';
 const tagsDe = i => TAGS.filter(t => K.tags[i]?.[t]);
 const dossier = i => {
@@ -242,7 +255,7 @@ const dossier = i => {
 const CV = {
   gens: () => autres().map(({ id: i }) => {
     const l = K.notes.filter(n => n.who.includes(i)), o = open1 === i;
-    return `<div class="pers">${face(i)}<div class="row"><div><h3>${nom(i)}</h3><p>${[l.length ? s(l.length, 'note') : '', ...tagsDe(i)].filter(Boolean).join(', ')}</p></div><button data-open="${i}" aria-expanded="${o}" aria-label="${o ? 'Fermer' : 'Ouvrir'} la page de ${nom(i)}">${o ? 'Fermer' : 'Ouvrir'}</button></div>${o ? `<div class="full">${avis(i)}<div class="chips" role="group" aria-label="Ce que tu as remarqué">${TAGS.map(t => `<button data-tag="${i}|${t}" aria-pressed="${!!K.tags[i]?.[t]}">${t}</button>`).join('')}</div>${liste(l, '')}<button class="line" style="width:100%" data-note="who|${i}">Noter</button></div>` : ''}</div>`;
+    return `<div class="pers">${face(i)}<div class="row"><div><h3>${nom(i)}</h3><p>${[l.length ? s(l.length, 'note') : '', ...tagsDe(i)].filter(Boolean).join(', ')}</p></div><button data-open="${i}" aria-expanded="${o}" aria-label="${o ? 'Fermer' : 'Ouvrir'} la page de ${nom(i)}">${o ? 'Fermer' : 'Ouvrir'}</button></div>${o ? `<div class="full">${estAmnesie() ? hypothese(i) : ''}${avis(i)}<div class="chips" role="group" aria-label="Ce que tu as remarqué">${TAGS.map(t => `<button data-tag="${i}|${t}" aria-pressed="${!!K.tags[i]?.[t]}">${t}</button>`).join('')}</div>${liste(l, '')}<button class="line" style="width:100%" data-note="who|${i}">Noter</button></div>` : ''}</div>`;
   }).join(''),
   quest: () => `<p class="stat">${E.questions.filter((_, i) => K.goal[i]).length} sur ${E.questions.length} questions résolues</p>` + E.questions.map((t, i) => `<div class="step"><ul>${chk('goal', i, t, K.goal[i])}</ul><input type="text" id="ans-${i}" data-ans="${i}" aria-label="Ta réponse" placeholder="Ta réponse" autocomplete="off" value="${esc(K.ans[i] || '')}">${liste(K.notes.filter(n => n.q === i))}<button class="line" style="width:100%;margin-top:10px" data-note="q|${i}">Noter</button></div>`).join(''),
   liens: () => {
@@ -289,8 +302,8 @@ function draw(haut) {
   barre();
   $('#b-hide').hidden = !jeu || !E.moi; $('#b-orga').hidden = !jeu || !E.toi.orga || !E.moi;
   $('#nav').hidden = !jeu || !E.moi;
-  if (jeu && E.moi) poserHtml($('#nav div'), TABS.map(([i, t, p]) => `<button data-tab="${i}" ${tab === i ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>${t}</button>`).join(''));
-  poserHtml($('#main'), (jeu ? V[tab] : V[ecran])());
+  if (jeu && E.moi) poserHtml($('#nav div'), TABS.map(([i, t, p]) => `<button data-tab="${i}" ${tab === i ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>${i === 'mis' && estAmnesie() ? 'Mémoire' : t}</button>`).join(''));
+  poserHtml($('#main'), (jeu ? (estAmnesie() && VA[tab]) || V[tab] : V[ecran])());
   voile();
   if (msg && (!$('#over').hidden || !$('#main .err'))) bulle(msg);
   if (haut) scrollTo(0, 0);
@@ -299,7 +312,7 @@ function voile() {
   const o = $('#over'), m = E?.moi; let h = '', mem = false, u;
   if (!m || ecran !== 'jeu') h = '';
   else if (cache) h = `<h1>Écran caché</h1><button class="go" id="o-close">Reprendre</button>`;
-  else if (wiz !== null) { const n = wiz, z = WIZ.length; h = `<div class="prog" role="img" aria-label="Étape ${n + 1} sur ${z}">${WIZ.map((_, i) => `<i class="${i <= n ? 'on' : ''}"></i>`).join('')}</div><div class="wiz">${WIZ[n](m)}</div><div class="row">${n ? '<button class="line" id="w-prev">Retour</button>' : ''}<button class="go" id="w-next" style="flex:1;width:auto">${!n ? 'Découvrir' : n < z - 1 ? 'Suivant' : 'Commencer'}</button></div>${n < z - 1 ? '<button id="w-skip" class="skip">Passer</button>' : ''}`; }
+  else if (wiz !== null) { const n = wiz, W = etapes(), z = W.length; h = `<div class="prog" role="img" aria-label="Étape ${n + 1} sur ${z}">${W.map((_, i) => `<i class="${i <= n ? 'on' : ''}"></i>`).join('')}</div><div class="wiz">${W[n](m)}</div><div class="row">${n ? '<button class="line" id="w-prev">Retour</button>' : ''}<button class="go" id="w-next" style="flex:1;width:auto">${!n ? 'Découvrir' : n < z - 1 ? 'Suivant' : 'Commencer'}</button></div>${n < z - 1 ? '<button id="w-skip" class="skip">Passer</button>' : ''}`; }
   else if (m.pause) h = `<h1>Tu es en pause</h1><button class="go" id="o-resume">Reprendre la partie</button>`;
   else if (m.resume) h = `<h1>Pendant ton absence</h1>${m.resume.length ? journal(m.resume) : "<p>Il ne s'est rien passé.</p>"}<button class="go" id="o-recap" style="margin-top:20px">Continuer</button>`;
   // Même écran pour tous les souvenirs : une couleur différente trahirait le coupable aux voisins.
@@ -329,12 +342,21 @@ document.addEventListener('submit', async e => {
     catch (x) { $('#f-creer .err').textContent = x.message; }
     return;
   }
+  if (f === 'f-histoire') {
+    const err = $('#f-histoire .err'), x = $('#i-fichier').files[0];
+    if (!x) { err.textContent = 'Choisis le fichier.'; return; }
+    try { const r = await requete('/api/histoires', { contenu: await x.text(), cle: v('#i-cle2') }); accueil = await requete('/api/scenarios'); installer = false; document.activeElement?.blur(); msg = `« ${r.titre} » est installée.`; draw(); msg = ''; }
+    catch (z) { err.textContent = z.message; }
+    return;
+  }
   if (f === 'f-join' || f === 'f-acces') {
     try { await requete(`/api/parties/${CODE}/${f === 'f-join' ? 'rejoindre' : 'acces'}`, f === 'f-join' ? { nom: v('#i-name') } : { cle: v('#i-acces') }); document.activeElement?.blur(); await charger(); draw(1); }
     catch (x) { $('#f-join .err').textContent = x.message; }
     return;
   }
   if (f === 'f-code' && await agir('indice', { mot: v('#i-code') })) vider('#i-code');
+  if (f === 'f-entendre') { if (!v('#i-quia')) msg = 'Choisis qui a dit ce mot.'; else if (await agir('entendre', { mot: v('#i-entendu'), qui: v('#i-quia') })) vider('#i-entendu'); }
+  if (f === 'f-nom') { const n = v('#i-monnom'); if (n) await agir('nommer', { nom: n === '-' ? null : n }); else msg = 'Choisis un nom.'; }
   if (f === 'f-sign' && await agir('signe', { mot: v('#i-sign') })) vider('#i-sign');
   if (f === 'f-deno' && await agir('denoncer', { qui: v('#i-dw'), mot: v('#i-dm') })) vider('#i-dm');
   if (f === 'f-note') {
@@ -343,7 +365,7 @@ document.addEventListener('submit', async e => {
     else { const o = d.id && K.notes.find(n => n.id === d.id); if (o) Object.assign(o, d); else K.notes.push({ ...d, id: Date.now(), t: Date.now() }); K.draft = blank(); comp = false; msg = 'Noté'; noterCarnet(); }
   }
   draw();
-  if (['f-sign', 'f-deno'].includes(f) && msg) $('#main .err')?.scrollIntoView({ block: 'center' });
+  if (['f-sign', 'f-deno', 'f-entendre', 'f-nom'].includes(f) && msg) $('#main .err')?.scrollIntoView({ block: 'center' });
   msg = '';
 });
 document.addEventListener('input', e => {
@@ -359,6 +381,8 @@ document.addEventListener('change', async e => {
     else { const ok = await agir(g === 'env' ? 'enveloppe' : 'mission', { i: +i, fait: t.checked, on: t.checked }); if (!ok) t.checked = !t.checked; }
     draw(); msg = '';
   } else if (t.id === 'i-nq') { K.draft.q = t.value === '' ? '' : +t.value; noterCarnet(); }
+  else if (d.hypo) { K.noms[d.hypo] = t.value; noterCarnet(); }
+  else if (t.id === 'i-mort') pickMort = t.value;
   else if (t.id === 'i-nc') { K.draft.c = t.value; noterCarnet(); }
 });
 async function inviter() {
@@ -394,6 +418,9 @@ document.addEventListener('click', async e => {
   else if (d.unlink) { K.links.splice(+d.unlink, 1); note = true; }
   else if (d.mark) { const [i, v] = d.mark.split('|'); K.mark[i] = v; note = true; }
   else if (d.acc) pick = d.acc;
+  else if (d.face) await agir('face', { qui: d.face });
+  else if (d.nonface) await agir('refuserFace', { qui: d.nonface });
+  else if (d.aider) { if (certain('a' + d.aider)) await agir('aider', { id: d.aider }); }
   else if (d.yes) await agir('accepter', { qui: d.yes });
   else if (d.no) await agir('refuser', { qui: d.no });
   else if (d.bet) { if (certain('t' + d.bet)) await agir('trahir', { qui: d.bet }); }
@@ -405,8 +432,8 @@ document.addEventListener('click', async e => {
     case 'b-hide': cache = true; break; case 'o-close': cache = false; break;
     case 'b-orga': tab = 'orga'; haut = 1; break; case 'b-back': tab = 'moi'; haut = 1; break;
     case 'b-creer': creer = true; break; case 'b-inviter': await inviter(); break;
-    case 'b-fictif': await agir('fictif'); break; case 'b-launch': await agir('lancer'); break;
-    case 'w-next': wiz++; if (wiz >= WIZ.length) { wiz = null; tab = 'moi'; haut = 1; } break;
+    case 'b-fictif': await agir('fictif'); break; case 'b-installer': installer = true; break; case 'f-annuler': await agir('annulerFace'); break; case 'b-launch': await agir('lancer', { attendus: +($('#i-attendus')?.value ?? 0) }); break;
+    case 'w-next': wiz++; if (wiz >= etapes().length) { wiz = null; tab = 'moi'; haut = 1; } break;
     case 'w-prev': wiz--; break; case 'w-skip': wiz = null; break; case 'w-again': wiz = 1; break;
     case 'n-new': comp = true; break; case 'n-cancel': K.draft = blank(); comp = false; note = true; break;
     case 'w-ok': await agir('motPlace'); break;
@@ -414,7 +441,7 @@ document.addEventListener('click', async e => {
     case 'b-pause': await agir('pause', { on: true }); break; case 'o-resume': await agir('pause', { on: false }); break; case 'o-recap': await agir('resumeLu'); break;
     case 'b-help': await agir('reveler'); break;
     case 'b-open': if (certain('fin')) await agir('denouement'); break;
-    case 'b-seal': if (!(pick ?? E.moi.accuse)) msg = "Choisis d'abord un suspect."; else if (await agir('accuser', { qui: pick ?? E.moi.accuse, pourquoi: K.why })) { pick = null; haut = E.ouvert; } break;
+    case 'b-seal': if (!(pick ?? E.moi.accuse)) msg = "Choisis d'abord un suspect."; else if (await agir('accuser', { qui: pick ?? E.moi.accuse, pourquoi: K.why, ...(estAmnesie() ? { mort: (pickMort ?? E.moi.accuseMort) || null } : {}) })) { pick = null; haut = E.ouvert; } break;
     default: return;
   }
   // La découverte est finie dès qu'on la termine ou qu'on la passe.
@@ -422,7 +449,7 @@ document.addEventListener('click', async e => {
   if (note) noterCarnet();
   draw(haut); msg = '';
 });
-setInterval(() => { if (E?.moi?.mot.etat === 'encours' && tab === 'mis') pousse(); }, 20_000);
+setInterval(() => { if ((E?.moi?.mot?.etat === 'encours' && tab === 'mis') || (E?.mode === 'amnesie' && [E.moi?.saisie, E.moi?.nomApres, E.moi?.faceApres].some(f => f > Date.now()))) pousse(); }, 20_000);
 
 /* ---------- Départ ---------- */
 draw();

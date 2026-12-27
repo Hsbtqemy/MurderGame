@@ -4,9 +4,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createHash, randomBytes, randomInt } from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { chargerScenarios, verites } from './scenario.js';
+import { chargerScenarios, lireScelle, verites } from './scenario.js';
 import { Stockage, CODE } from './stockage.js';
 import * as jeu from './partie.js';
+import { cleDuServeur } from './sceau.js';
 
 const RACINE = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', woff2: 'font/woff2',
@@ -16,8 +17,8 @@ const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 class Http extends Error { constructor(code, m) { super(m); this.code = code; } }
 
 export function demarrer({ port = 3000, hote = '127.0.0.1', donnees = path.join(RACINE, 'donnees'), cleOrga = '', dire = console.log } = {}) {
-  const scenarios = chargerScenarios([path.join(RACINE, 'scenarios'), path.join(donnees, 'scenarios')], dire);
-  const stock = new Stockage(donnees);
+  const stock = new Stockage(donnees), sceau = cleDuServeur(path.join(donnees, 'sceau.json')), installees = path.join(donnees, 'scenarios');
+  const scenarios = chargerScenarios([path.join(RACINE, 'scenarios'), installees], dire, sceau.privee);
   const pages = new Map();
   for (const f of fs.readdirSync(path.join(RACINE, 'public'), { recursive: true })) {
     const p = path.join(RACINE, 'public', f), type = TYPES[path.extname(f).slice(1)];
@@ -63,10 +64,10 @@ export function demarrer({ port = 3000, hote = '127.0.0.1', donnees = path.join(
   const ip = req => req.headers['x-real-ip'] || req.socket.remoteAddress;
   const cookies = req => Object.fromEntries((req.headers.cookie ?? '').split(';').map(c => c.trim().split('=')).filter(c => c.length === 2));
   const json = (res, code, v, entetes = {}) => { res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...entetes }); res.end(JSON.stringify(v)); };
-  const corps = req => new Promise((ok, non) => {
+  const corps = (req, max = 100_000) => new Promise((ok, non) => {
     if (!(req.headers['content-type'] ?? '').startsWith('application/json')) return non(new Http(415, 'Format refusé.'));
     let n = 0; const morceaux = [];
-    req.on('data', d => { n += d.length; if (n > 100_000) { non(new Http(413, 'Message trop long.')); req.destroy(); } else morceaux.push(d); });
+    req.on('data', d => { n += d.length; if (n > max) { non(new Http(413, 'Message trop long.')); req.destroy(); } else morceaux.push(d); });
     req.on('end', () => { try { const v = JSON.parse(Buffer.concat(morceaux).toString('utf8')); if (!v || typeof v !== 'object') throw 0; ok(v); } catch { non(new Http(400, 'Message illisible.')); } });
     req.on('error', non);
   });
@@ -83,19 +84,29 @@ export function demarrer({ port = 3000, hote = '127.0.0.1', donnees = path.join(
     if (!P.essai || !m.orga || !autre?.fictif) throw new Http(403, 'Accès refusé.');
     return autre;
   };
+  const verifierCle = a => { if (cleOrga && empreinte(String(a.cle ?? '')) !== empreinte(cleOrga)) throw new Http(403, "Ce n'est pas la clé d'organisateur."); };
   const nouvelId = () => randomBytes(6).toString('hex');
 
   async function api(req, res, url, morceaux) {
     const [, , quoi, code, verbe] = morceaux, get = req.method === 'GET', post = req.method === 'POST';
     // Le corps est lu en premier : ensuite tout est synchrone, deux actions ne peuvent pas se marcher dessus.
-    const a = post ? await corps(req) : null;
+    const a = post ? await corps(req, quoi === 'histoires' ? 3_000_000 : undefined) : null;
     if (quoi === 'scenarios' && get) return json(res, 200, { cle: !!cleOrga,
       scenarios: [...scenarios.values()].map(({ id, histoire: h }) => ({ id, titre: h.titre, min: h.personnages.filter(p => p.indispensable).length, max: h.personnages.length })) });
+    if (quoi === 'histoires' && post) {
+      if (!cleOrga) throw new Http(403, "Ce serveur n'a pas de clé d'organisateur : ajoute CLE_ORGA dans .env.");
+      limiter(`histoire ${ip(req)}`, 10, 600_000); verifierCle(a);
+      let s; try { s = lireScelle(String(a.contenu ?? ''), sceau.privee); } catch (e) { throw new Http(400, e.message); }
+      fs.mkdirSync(installees, { recursive: true });
+      const f = path.join(installees, `${s.id}.scelle`); fs.writeFileSync(`${f}.tmp`, String(a.contenu), { mode: 0o600 }); fs.renameSync(`${f}.tmp`, f);
+      scenarios.set(s.id, s);
+      return json(res, 201, { titre: s.histoire.titre });
+    }
     if (quoi !== 'parties') throw new Http(404, 'Introuvable.');
 
     if (!code && post) {
       limiter(`creer ${ip(req)}`, 20, 600_000);
-      if (cleOrga && empreinte(String(a.cle ?? '')) !== empreinte(cleOrga)) throw new Http(403, "Ce n'est pas la clé d'organisateur.");
+      verifierCle(a);
       const s = scenarios.get(String(a.scenario)); if (!s) throw new Http(400, 'Choisis une histoire.');
       // La vérité est tirée ici. Elle n'est ni affichée, ni journalisée, ni envoyée.
       const possibles = verites(s.histoire), histoire = possibles[randomInt(possibles.length)];
@@ -142,7 +153,7 @@ export function demarrer({ port = 3000, hote = '127.0.0.1', donnees = path.join(
       return;
     }
     if (verbe === 'action' && post) {
-      if (['indice', 'signe', 'denoncer'].includes(a.type)) limiter(`mot ${m.id}`, 20, 60_000);
+      if (['indice', 'signe', 'denoncer', 'entendre'].includes(a.type)) limiter(`mot ${m.id}`, 20, 60_000);
       if (a.type === 'fictif') {
         if (!P.essai || !m.orga) throw new Http(403, 'Accès refusé.');
         const noms = ['Lina', 'Karim', 'Jeanne', 'Tom', 'Inès', 'Paul', 'Mei', 'Nour', 'Sacha', 'Rose', 'Ali'];
@@ -176,6 +187,7 @@ export function demarrer({ port = 3000, hote = '127.0.0.1', donnees = path.join(
       if (m[1] === 'api') return await api(req, res, url, m);
       if (req.method !== 'GET' && req.method !== 'HEAD') throw new Http(405, 'Refusé.');
       if (url.pathname === '/sante') return json(res, 200, { ok: true });
+      if (url.pathname === '/sceau') { res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' }); return res.end(sceau.publique); }
       if (m[1] === 'images' && m.length === 4) {
         const s = scenarios.get(m[2]), f = s && (m[3] === 'couverture' ? s.couverture : Object.hasOwn(s.portraits, m[3]) && s.portraits[m[3]]);
         if (!f) throw new Http(404, 'Introuvable.');

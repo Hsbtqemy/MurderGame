@@ -1,0 +1,94 @@
+// Écrans propres au mode amnésie. Tout ce qui est commun (carnet, indices, dénouement) reste dans app.js.
+export function amnesie({ E, K, choix, cles, esc, s, nom, face, autres, avis, chk, erreur, journal, dossier, confirmer, hd, fin, P }) {
+  const HORS = 'Je ne suis pas sur la liste';
+  const attend = f => f > Date.now() ? Math.ceil((f - Date.now()) / 60_000) : 0;
+  const options = (l, choisi) => l.map(n => `<option value="${esc(n)}" ${n === choisi ? 'selected' : ''}>${esc(n)}</option>`).join('');
+  const personnes = () => autres().map(p => `<option value="${p.id}">${esc(p.nom)}</option>`).join('');
+  const mots = m => `<ul class="mots">${m.mots.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
+  /** Ce que le joueur suppose de quelqu'un : une note du carnet, que l'app ne confirme jamais. */
+  const hypothese = i => `<label for="hypo-${i}">C'est peut-être</label><select id="hypo-${i}" data-hypo="${i}" style="margin-bottom:12px"><option value="">Je ne sais pas</option>${options([...E().liste, 'Hors liste'], K().noms[i])}</select>`;
+
+  const WIZ = [
+    () => `<h1>Qui es-tu ?</h1><p>${esc(E().reveil)}</p><p>À lire seul.</p>`,
+    m => `<h1>Dans ta poche</h1><p>${esc(m.objet)}</p><h3>Ton tic</h3><p>${esc(m.tic)}</p><p>Joue-le sans en parler.</p>`,
+    m => `<h1>Une image floue</h1><p>${esc(m.image)}</p>`,
+    m => `<h1>Tes trois mots</h1>${mots(m)}<p>Glisse-les dans la conversation. Ils peuvent réveiller quelqu'un.</p>`,
+    () => `<h1>Écoute les autres</h1><p>Un mot te trouble ? Entre-le avec le nom de la personne qui l'a dit. Un souvenir peut remonter.</p>`,
+    () => `<h1>Les invités</h1><p>L'un de ces noms est peut-être le tien.</p><p>${E().liste.map(esc).join('<br>')}</p>`,
+    () => `<h1>${esc(E().question)}</h1><p>Retrouve ton nom, puis cherche les cartes cachées et entre leur mot.</p>`];
+
+  const nommer = m => {
+    if (!m.peutNommer) return '<div class="hole">Tu ne sais pas encore qui tu es</div>';
+    const n = attend(m.nomApres);
+    return `<div class="paper"><h3>Qui es-tu ?</h3>${n ? `<p>Nouvel essai dans ${n} min</p>` : `<form id="f-nom"><label for="i-monnom">Ton nom</label><select id="i-monnom" data-garde style="margin-bottom:12px"><option value="">Choisis</option>${options(E().liste)}<option value="-">${HORS}</option></select><button>C'est moi</button></form>`}</div>`;
+  };
+  const alliance = m => {
+    const al = Object.keys(m.allies), possibles = autres().filter(p => !m.allies[p.id]);
+    return `${hd('h2', 'ally', 'Alliance')}
+    ${m.offres.map(i => `<div class="paper"><h3>${nom(i)} te propose une alliance</h3><div class="row"><button class="go" style="flex:1" data-yes="${i}">Accepter</button><button class="line" style="flex:1" data-no="${i}">Refuser</button></div></div>`).join('')}
+    ${al.map(i => `<div class="pers">${face(i)}<div><h3>${nom(i)}</h3><p>${m.allies[i] === 2 ? 'Trahison secrète' : 'Indices partagés'}</p></div>${m.allies[i] === 1 ? `<button class="line full" data-bet="${i}">${confirmer('t' + i, 'Trahir en secret', 'Confirmer la trahison')}</button>` : ''}</div>`).join('')}
+    ${al.some(i => m.allies[i] === 1) ? '' : m.envoyees.length ? `<div class="row"><p style="flex:1;margin:0">Proposition envoyée à ${m.envoyees.map(nom).join(', ')}</p><button id="a-annuler">Annuler</button></div>` : possibles.length ? `<label for="i-ally">Proposer à</label><div class="row"><select id="i-ally" data-garde style="flex:1 1 150px;width:auto">${possibles.map(p => `<option value="${p.id}">${esc(p.nom)}</option>`).join('')}</select><button class="ice" id="a-send">Proposer</button></div>` : ''}`;
+  };
+  const tete = (p, i) => {
+    const m = p.faces[i.id], demande = p.demandes.includes(i.id), n = attend(p.faceApres);
+    if (m !== undefined) return `<div class="full ${m ? 'paper ice-p' : 'hole'}"><h3>Votre face-à-face</h3><p style="margin:0">${m ? esc(m) : 'Rien ne vient.'}</p></div>`;
+    if (demande) return `<div class="full paper"><h3>${esc(i.nom)} veut un face-à-face</h3><div class="row"><button class="go" style="flex:1" data-face="${i.id}" ${n ? 'disabled' : ''}>${n ? `Dans ${n} min` : 'Accepter'}</button><button class="line" style="flex:1" data-nonface="${i.id}">Refuser</button></div></div>`;
+    if (p.face === i.id) return `<div class="full row"><p style="flex:1">Face-à-face proposé</p><button id="f-annuler">Annuler</button></div>`;
+    return `<button class="line full" data-face="${i.id}" ${n ? 'disabled' : ''}>${n ? `Face-à-face dans ${n} min` : p.refus.includes(i.id) ? 'Refusé. Redemander' : 'Face-à-face'}</button>`;
+  };
+
+  const V = {
+    moi: () => {
+      const m = E().moi, f = m.fiche;
+      return `<h1 style="margin:24px 0 16px">${f ? esc(f.nom) : 'Qui suis-je ?'}</h1>${erreur()}
+      ${f ? `${f.surListe ? '' : '<p class="stat">Ton nom n\'est pas sur la liste</p>'}<p>${esc(f.bio)}</p><div class="paper"><h3>Ton secret</h3><p>${esc(f.secret)}</p></div>` : nommer(m)}
+      <div class="paper"><h3>Ton tic</h3><p>${esc(m.tic)}</p><h3 style="margin-top:14px">Dans ta poche</h3><p>${esc(m.objet)}</p></div>
+      ${f ? `<h2>Tes liens</h2>${f.liens.map(l => `<div class="pers seul"><h3>${esc(l.avec)}</h3><p>${esc(l.phrase)}</p></div>`).join('')}
+      <h2>Cette nuit-là</h2>${m.souvenirs.map(x => `<div class="paper ice-p"><h3>${esc(x.titre)}</h3><p>${esc(x.texte)}</p></div>`).join('')}${m.manque ? '<div class="hole">Souvenir manquant. Cherche des indices.</div>' : ''}
+      ${hd('h2', 'ruse', 'Tes missions')}<ul>${m.missions.map((x, i) => chk('miss', i, x.texte, x.fait)).join('')}</ul>` : ''}
+      ${alliance(m)}<button class="line" id="w-again" style="width:100%;margin-top:24px">Revoir la présentation</button>`;
+    },
+    mis: () => {
+      const m = E().moi, n = attend(m.saisie);
+      return `<h1 style="margin:24px 0 16px">Ta mémoire</h1>
+      ${hd('h2', 'dire', 'Tes mots à placer')}${mots(m)}
+      ${hd('h2', 'entendre', 'Un mot te trouble ?')}${n ? `<p>Ta tête tourne. Reviens dans ${n} min.</p>${erreur()}` : `<form id="f-entendre"><label for="i-entendu">Le mot entendu</label><input type="text" id="i-entendu" data-garde autocomplete="off" autocapitalize="off" maxlength="40"><label for="i-quia" style="margin-top:12px">Dit par</label><div class="row"><select id="i-quia" data-garde style="flex:1 1 150px;width:auto"><option value="">Choisis</option>${personnes()}</select><button class="ice">Entrer</button></div>${erreur()}</form>`}
+      <h2>Tes souvenirs</h2><div class="hole">${esc(m.image)}</div>
+      ${m.identite.map(x => x.etat === 'net' ? `<div class="paper ice-p"><h3>Souvenir net</h3><p>${esc(x.texte)}</p></div>` : `<div class="hole"><h3>${x.etat === 'trouble' ? 'Encore trouble' : 'Une sensation'}</h3><p style="margin:6px 0 0">${esc(x.texte)}</p></div>`).join('')}
+      ${m.peutNommer && !m.fiche ? '<button class="go" data-tab="moi">Je crois savoir qui je suis</button>' : ''}`;
+    },
+    table: () => {
+      const m = E().moi;
+      return `<h1 style="margin:24px 0 8px">Autour de la table</h1>
+      ${autres().map(p => { const r = m.relais[p.id], h = K().noms[p.id]; return `<div class="pers">${face(p.id)}<div class="row"><div><h3>${esc(p.nom)}</h3><p>${h ? `${esc(h)} ? ` : ''}<span class="stat">${p.etat}</span></p></div><button data-note="who|${p.id}" aria-label="Noter sur ${esc(p.nom)}">Noter</button></div>
+      ${m.impressions[p.id] ? `<p class="full">${esc(m.impressions[p.id])}</p>` : ''}
+      ${r === undefined ? '' : `<div class="full ${r ? 'paper ice-p' : 'hole'}"><h3>${esc(E().depot)}</h3><p style="margin:0">${r ? esc(r) : 'Il te manque un indice pour comprendre'}</p></div>`}
+      ${tete(m, p)}</div>`; }).join('')}
+      <h2>Les invités</h2><p>${E().liste.map(esc).join('<br>')}</p>
+      <h2>Pause</h2><button class="line" id="b-pause" style="width:100%">Faire une pause</button>
+      <h2>Journal de la partie</h2>${journal(E().journal.slice().reverse())}`;
+    },
+    acc: () => {
+      if (E().fin) return fin();
+      const m = E().moi, c = choix() ?? m.accuse;
+      return `<h1 style="margin:24px 0 8px">${esc(E().question)}</h1>${E().ouvert ? '<p class="stat">Accuse pour lire le dénouement</p>' : ''}
+      <div class="pick" role="group" aria-label="Suspects">${autres().map(p => `<button data-acc="${p.id}" aria-pressed="${c === p.id}">${face(p.id)}${esc(p.nom)}</button>`).join('')}</div>${dossier(c)}
+      <label for="i-mort">Qui est mort ?</label><select id="i-mort" data-garde style="margin-bottom:12px"><option value="">Je ne sais pas</option>${options(E().liste, m.accuseMort)}</select>
+      <label for="i-why">Ce qui t'a convaincu</label><textarea id="i-why" rows="3">${esc(K().why)}</textarea>${erreur()}
+      <button class="go" id="b-seal">${m.accuse ? 'Modifier mon accusation' : 'Sceller mon accusation'}</button>${m.accuse ? `<p style="margin-top:14px">Accusation scellée : <b>${nom(m.accuse)}</b></p>` : ''}`;
+    },
+    orga: () => {
+      const e = E(), o = e.orga;
+      return `<h1 style="margin:24px 0 8px">Organisation</h1><p class="soft">Code ${e.code}</p><button class="ice" id="b-inviter" style="width:100%">Inviter un retardataire</button>${erreur()}
+      <h2>Les joueurs</h2>${o.membres.filter(m => m.joue || m.id !== e.toi.id).map(m => `<div class="pers">${P(m.id) ? face(m.id) : '<span class="face"></span>'}<div><h3>${esc(m.nom)}</h3><p>${m.etat}${m.accuse ? ', a accusé' : ''}${m.enLigne ? '' : ', déconnecté'}</p></div>
+        <div class="full row">${m.joue && m.id !== e.toi.id ? `<button style="flex:1" data-abs="${m.id}">${m.pause ? 'De retour' : 'Absent'}</button>` : ''}${m.id === e.toi.id ? '' : e.essai && m.enLigne && m.joue ? `<a class="btn" style="flex:1" href="/p/${e.code}?comme=${m.id}" target="_blank">Son téléphone</a>` : `<button class="line" style="flex:1" data-acces="${m.id}">Nouveau téléphone</button>`}</div>
+        ${m.joue ? `<button class="line full" data-aider="${m.id}">${confirmer('a' + m.id, 'Envoyer un souvenir', 'Confirmer l\'envoi')}</button>` : ''}
+        ${cles()[m.id] ? `<div class="full paper"><p>Code d'accès, valable 30 min</p><p class="big">${cles()[m.id]}</p></div>` : ''}</div>`).join('')}
+      <h2>Enveloppes à cacher</h2><p class="soft">Sans les ouvrir</p><ul>${o.enveloppes.map((on, i) => chk('env', i, `Enveloppe ${i + 1}`, on)).join('')}</ul><a class="btn" href="/p/${e.code}/cartes" target="_blank">Cartes à imprimer</a>
+      <h2>Table bloquée</h2><button class="ice" id="b-help" style="width:100%" ${o.reste ? '' : 'disabled'}>Révéler un indice à tous</button>
+      <h2>Dénouement</h2><p>${s(o.scelles, 'accusation')} scellée${o.scelles > 1 ? 's' : ''} sur ${e.table.length}</p><button class="go" id="b-open" ${e.ouvert || !o.scelles ? 'disabled' : ''}>${e.ouvert ? 'Dénouement ouvert' : confirmer('fin', 'Ouvrir le dénouement', 'Confirmer, plus de retour possible')}</button>
+      ${e.moi ? '<p style="margin-top:20px"><button class="line" id="b-back" style="width:100%">Revenir à ma fiche</button></p>' : e.fin ? fin() : ''}`;
+    },
+  };
+  return { V, WIZ, hypothese };
+}

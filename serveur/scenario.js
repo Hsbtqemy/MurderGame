@@ -1,6 +1,8 @@
 // Lecture et vérification des scénarios. Un scénario = un dossier avec scenario.json et ses images.
 import fs from 'node:fs';
 import path from 'node:path';
+import { verifierAmnesie } from './verifier-amnesie.js';
+import { ouvrir } from './sceau.js';
 
 const texte = v => typeof v === 'string' && v.trim() !== '';
 export const normaliser = v => String(v ?? '').trim().toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -74,6 +76,8 @@ function verifierVerite(s) {
   const erreurs = [], avis = [];
   const exige = (o, champs, ou) => champs.forEach(c => texte(o?.[c]) || erreurs.push(`${ou} : « ${c} » manque ou est vide.`));
   if (!s || typeof s !== 'object') return { erreurs: ['Le fichier ne contient pas un scénario.'], avis };
+  if (s.mode === 'amnesie') return verifierAmnesie(s);
+  if (s.mode !== undefined && s.mode !== 'classique') return { erreurs: [`Le mode « ${s.mode} » n'existe pas.`], avis };
 
   exige(s, ['titre', 'intro', 'question', 'consigne', 'depot'], 'Scénario');
   for (const c of ['personnages', 'indices', 'questions', 'denouement', 'coupables'])
@@ -136,7 +140,7 @@ const IMAGE = ['svg', 'webp', 'png', 'jpg'];
 const image = (dossier, nom) => IMAGE.map(e => `${nom}.${e}`).find(f => fs.existsSync(path.join(dossier, f))) ?? null;
 
 /** Charge tous les scénarios valides des dossiers donnés. Un scénario fautif est ignoré, avec ses erreurs. */
-export function chargerScenarios(racines, dire = console.warn) {
+export function chargerScenarios(racines, dire = console.warn, privee = null) {
   const tous = new Map();
   for (const racine of racines) {
     if (!fs.existsSync(racine)) continue;
@@ -151,6 +155,21 @@ export function chargerScenarios(racines, dire = console.warn) {
       tous.set(id, { id, dossier, histoire, couverture: image(dossier, 'couverture'),
         portraits: Object.fromEntries(histoire.personnages.map(p => [p.id, image(dossier, `portraits/${p.id}`)])) });
     }
+    if (privee) for (const f of fs.readdirSync(racine).sort()) if (f.endsWith('.scelle')) {
+      // Rien d'une histoire scellée ne doit passer dans les journaux, même en cas d'erreur.
+      try { const s = lireScelle(fs.readFileSync(path.join(racine, f), 'utf8'), privee); tous.set(s.id, s); }
+      catch { dire(`Histoire scellée « ${f} » ignorée : elle est illisible ou contient des erreurs.`); }
+    }
   }
   return tous;
+}
+
+/** Ouvre et vérifie une histoire scellée. L'erreur ne dit jamais ce qu'il y a dedans. */
+export function lireScelle(contenu, privee) {
+  let histoire;
+  try { histoire = JSON.parse(ouvrir(contenu, privee)); } catch { throw new Error('Ce fichier ne s\'ouvre pas. Il est abîmé, ou scellé pour un autre serveur.'); }
+  const n = verifier(histoire).erreurs.length;
+  if (n) throw new Error(`Cette histoire contient ${n} erreur${n > 1 ? 's' : ''}. Renvoie-la à la personne qui l'a écrite.`);
+  const id = `s-${normaliser(histoire.titre).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'histoire'}`;
+  return { id, dossier: null, histoire, couverture: null, portraits: {} };
 }

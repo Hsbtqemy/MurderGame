@@ -23,6 +23,8 @@ npm run verifier -- scenarios/belvedere
 
 Voir [ECRIRE-UNE-HISTOIRE.md](ECRIRE-UNE-HISTOIRE.md).
 
+Il existe deux modes. Le mode classique est décrit dans [ECRIRE-UNE-HISTOIRE.md](ECRIRE-UNE-HISTOIRE.md). Dans le mode amnésie, personne ne sait qui il est : voir [ECRIRE-UNE-AMNESIE.md](ECRIRE-UNE-AMNESIE.md) et l'exemple `scenarios/refuge`.
+
 **Ce dépôt est public.** Une vraie histoire se place dans `donnees/scenarios/`, qui n'est pas versionné. Sinon, les joueurs peuvent lire la solution ici.
 
 ## Ce que chaque téléphone reçoit
@@ -53,6 +55,8 @@ sudo certbot --nginx -d jeu.example.fr
 ```
 
 - **Mettre à jour** : `git pull && docker compose up -d --build`. Les parties en cours reprennent.
+- **Installer une histoire scellée** : sur la page d'accueil, « Créer une partie » puis « Installer une histoire ». Il faut `CLE_ORGA`. L'histoire s'installe sans se montrer. Une fois une partie créée, son texte est en clair dans `donnees/parties/` : n'ouvre pas ces fichiers si tu joues.
+- **Clé du serveur** : `donnees/sceau.json` ouvre les histoires scellées. Ne la partage pas, et garde-la avec tes sauvegardes.
 - **Ajouter une histoire** : la copier dans `donnees/scenarios/`, puis `docker compose restart`. Une partie garde l'histoire telle qu'elle était à sa création.
 - **Sauvegarder** : `sudo tar czf jeu-$(date +%F).tar.gz donnees`. Tout l'état est dans ce dossier.
 - **Organisateur sans téléphone** : ouvrir le lien de la partie et entrer `CLE_ORGA` comme code d'accès.

@@ -1,0 +1,299 @@
+// Mode amnésie : personne ne sait qui il est. Mêmes principes que partie.js, et la même règle d'or :
+// vue() est la seule porte de sortie. Les autres y figurent sous leur prénom de joueur, jamais sous leur personnage.
+import { refuser, exiger, membre, noter, melanger, carnet } from './commun.js';
+import { normaliser } from './scenario.js';
+
+const MIN = 60_000, MOTS_DEPART = 3, ESSAIS = 3;
+/** Attentes imposées. Dans une partie d'essai, elles sont ramenées à 15 secondes. */
+export const delais = P => P.essai ? { saisie: 15_000, nom: 15_000, face: 15_000 } : { saisie: 5 * MIN, nom: 10 * MIN, face: 10 * MIN };
+const attente = ms => ms > MIN ? `${Math.ceil(ms / MIN)} min` : `${Math.ceil(ms / 1000)} s`;
+
+/** « L'Étoiles » et « etoile » sont le même mot. */
+export const cleMot = v => normaliser(v).replace(/^(?:(?:LE|LA|LES|UN|UNE|DES|DU)\s+|[LD]['’]\s*)/, '').replace(/[^A-Z0-9]/g, '').replace(/(.{2})[SX]$/, '$1');
+
+/* ---------- Lecture de l'état ---------- */
+const fiche = (P, id) => P.histoire.personnages.find(p => p.id === id);
+const table = P => P.membres.filter(m => m.perso);
+const tenu = (P, id) => (typeof id === 'string' && table(P).find(m => m.id === id)) || refuser("Cette personne n'est pas dans la partie.");
+const indice = (P, mot) => P.histoire.indices.find(i => i.mot === mot);
+const estPartage = (P, mot) => P.partages.some(s => s.mot === mot);
+const connus = (P, m) => P.histoire.indices.map(i => i.mot).filter(x => m.trouves.includes(x) || estPartage(P, x) || Object.hasOwn(m.recus, x));
+const loyalA = m => Object.keys(m.allies).find(a => m.allies[a] === 1);
+const souvenirs = (P, m) => { if (!m.nomTrouve) return []; const k = connus(P, m); return fiche(P, m.perso).souvenirs.filter(s => s.besoin.every(b => k.includes(b))); };
+const lien = (P, a, b) => P.histoire.liens.find(l => l.entre.includes(a) && l.entre.includes(b)) ?? null;
+/** 3 : cœur. 2 : voisin. 1 : trompeur. 0 : pas un mot de ce souvenir. */
+const effet = (s, cle) => s.coeur.some(x => cleMot(x) === cle) ? 3 : s.voisins.some(x => cleMot(x) === cle) ? 2 : (s.trompeurs ?? []).some(x => cleMot(x.mot) === cle) ? 1 : 0;
+const net = i => i.crans >= 3;
+const missionsDe = (P, m) => {
+  if (!m.nomTrouve) return [];
+  const sait = souvenirs(P, m).some(s => s.coupable && m.lus.includes(s.id));
+  return [...fiche(P, m.perso).missions, ...(sait && P.histoire.missionCoupable ? [P.histoire.missionCoupable] : [])];
+};
+/** Les noms de la liste : toujours deux de plus que de rôles, même si un intrus joue. */
+export function liste(P) {
+  const H = P.histoire, roles = P.roles.map(id => fiche(P, id)), inscrits = roles.filter(c => !c.horsListe).map(c => c.nom);
+  const absents = H.absents.slice(0, Math.max(1, roles.length + 1 - inscrits.length)).map(a => a.nom);
+  return [...inscrits, H.mort.nom, ...absents].sort((a, b) => a.localeCompare(b, 'fr'));
+}
+const nomJuste = c => c.horsListe ? null : c.nom;
+const texteDe = (P, x) => String(x).replace(/\{(tic|objet):([a-z0-9-]+)\}/g, (_, quoi, id) => {
+  const n = P.signes[id]?.[quoi]; return n === undefined ? '' : P.histoire[quoi === 'tic' ? 'tics' : 'objets'][n].autre;
+});
+const score = (P, m) => (m.nomTrouve ? 1 : 0) + missionsDe(P, m).filter((_, i) => m.missions[i]).length + Object.values(m.faces).filter(v => v === 'lien').length;
+const etatJoueur = m => m.pause ? 'En pause' : !m.decouvert ? 'Se réveille' : 'En jeu';
+
+/* ---------- Distribution des mots ---------- */
+/** Pour chaque mot utile, le texte à afficher et les rôles qu'il touche. */
+function motsUtiles(H, roles) {
+  const mots = new Map();
+  for (const id of roles) for (const s of H.personnages.find(p => p.id === id).identite)
+    for (const x of [...s.coeur, ...s.voisins, ...(s.trompeurs ?? []).map(t => t.mot)]) {
+      const c = cleMot(x); if (!mots.has(c)) mots.set(c, { mot: x, touche: new Set() });
+      mots.get(c).touche.add(id);
+    }
+  return mots;
+}
+/** Joue la partie d'avance, tout le monde disant tous ses mots : combien de souvenirs deviennent nets ? */
+function simuler(H, roles, mains) {
+  const dits = new Set(), files = new Map(mains.map(m => [m.perso, [...m.file]])), nets = new Set();
+  mains.forEach(m => m.mots.forEach(x => dits.add(cleMot(x))));
+  for (let bouge = true; bouge;) {
+    bouge = false;
+    for (const id of roles) for (const s of H.personnages.find(p => p.id === id).identite) {
+      if (nets.has(s.id)) continue;
+      let n = 0; const vus = new Set();
+      for (const x of [...s.coeur, ...s.voisins]) { const c = cleMot(x); if (dits.has(c) && !vus.has(c)) { vus.add(c); n += effet(s, c) - 1; } }
+      if (n < 3) continue;
+      nets.add(s.id); bouge = true;
+      const f = files.get(id); if (f?.length) dits.add(cleMot(f.shift()));
+    }
+  }
+  return nets.size;
+}
+/** Confie chaque mot à un joueur qu'il ne touche pas : trois au départ, les autres au fil des souvenirs. */
+export function distribuer(H, roles, porteurs) {
+  const mots = [...motsUtiles(H, roles).values()], but = roles.length * 2; let mieux = null;
+  for (let essai = 0; essai < 200; essai++) {
+    const mains = porteurs.map(perso => ({ perso, tout: [] }));
+    for (const w of melanger(mots)) {
+      const libres = melanger(mains.filter(m => !w.touche.has(m.perso))).sort((a, b) => a.tout.length - b.tout.length);
+      if (libres.length) libres[0].tout.push(w.mot);
+    }
+    // Peu de mots pour beaucoup de joueurs : un même mot peut être confié deux fois.
+    for (const m of mains) for (const w of melanger(mots)) { if (m.tout.length >= MOTS_DEPART) break; if (!w.touche.has(m.perso) && !m.tout.includes(w.mot)) m.tout.push(w.mot); }
+    for (const m of mains) { m.mots = m.tout.slice(0, MOTS_DEPART); m.file = m.tout.slice(MOTS_DEPART); }
+    const n = simuler(H, roles, mains);
+    if (!mieux || n > mieux.n) mieux = { n, mains };
+    if (n === but) break;
+  }
+  // Si les mots gardés en réserve bloquent la partie, on les donne tous dès le départ.
+  if (mieux.n < but) { for (const m of mieux.mains) { m.mots = m.tout; m.file = []; } mieux.n = simuler(H, roles, mieux.mains); }
+  return { mains: mieux.mains, complet: mieux.n === but };
+}
+/** Donne à un autre joueur actif les mots que plus personne de présent ne porte. */
+function relayer(P, mots) {
+  const utiles = motsUtiles(P.histoire, P.roles);
+  for (const x of mots) {
+    const c = cleMot(x), w = utiles.get(c), actifs = table(P).filter(m => !m.pause);
+    if (!w || actifs.some(m => [...m.mots, ...m.file].some(y => cleMot(y) === c))) continue;
+    const libre = melanger(actifs.filter(m => !w.touche.has(m.perso))).sort((a, b) => a.mots.length - b.mots.length)[0];
+    if (libre) libre.mots.push(w.mot);
+  }
+}
+
+/* ---------- Lancement et arrivées ---------- */
+const reveiller = (P, m, perso) => Object.assign(m, { perso, decouvert: false, pause: false, pauseDepuis: 0, resume: null,
+  trouves: [], recus: {}, missions: {}, lus: [], mots: [], file: [], nomTrouve: false, nomApres: 0, echecs: 0, saisieApres: 0,
+  identite: Object.fromEntries(fiche(P, perso).identite.map(s => [s.id, { crans: 0, faux: null, entendus: [] }])),
+  impressions: [], face: null, refus: [], faces: {}, faceApres: 0, allies: {}, offres: [], accuse: null, accuseMort: null, pourquoi: '', carnet: null });
+
+export function lancer(P, joueurs, roles, attendus, t) {
+  const H = P.histoire;
+  P.roles = [...roles, ...H.personnages.map(p => p.id).filter(id => !roles.includes(id)).slice(0, attendus)];
+  const tous = [...H.personnages, H.mort, ...H.absents].map(x => x.id), cites = new Set(JSON.stringify(H).match(/\{(?:tic|objet):[a-z0-9-]+\}/g)?.map(x => x.slice(x.indexOf(':') + 1, -1)) ?? []);
+  // Les joués d'abord, puis ceux dont un texte cite le tic ou l'objet : le vérificateur garantit qu'il y en a assez.
+  const ordre = [...H.personnages.map(p => p.id), ...tous.filter(id => !fiche(P, id) && cites.has(id))];
+  const tics = melanger(H.tics.keys()), objets = melanger(H.objets.keys());
+  P.signes = Object.fromEntries(ordre.map((id, i) => [id, { tic: tics[i], objet: objets[i] }]));
+  joueurs.forEach((m, i) => reveiller(P, m, roles[i]));
+  const { mains } = distribuer(H, P.roles, roles);
+  for (const main of mains) { const m = joueurs.find(m => m.perso === main.perso); m.mots = main.mots; m.file = main.file; }
+}
+export function arriver(P, m, t) {
+  const pris = new Set(table(P).map(x => x.perso)), perso = P.roles.find(id => !pris.has(id)) ?? P.histoire.personnages.find(p => !pris.has(p.id)).id;
+  if (!P.roles.includes(perso)) P.roles.push(perso);
+  reveiller(P, m, perso);
+  const utiles = [...motsUtiles(P.histoire, P.roles).values()];
+  // Ses propres souvenirs peuvent demander des mots qui ne circulaient pas encore.
+  relayer(P, utiles.map(w => w.mot));
+  for (const w of melanger(utiles)) { if (m.mots.length >= MOTS_DEPART) break; if (!w.touche.has(perso) && !m.mots.includes(w.mot)) m.mots.push(w.mot); }
+  noter(P, t, `${m.nom} rejoint la partie.`, m.id);
+}
+
+/* ---------- Écriture ---------- */
+const transmettre = (P, m, mots) => { const a = loyalA(m); if (a) mots.forEach(x => { tenu(P, a).recus[x] ??= m.id; }); };
+const allier = (P, m, autre) => {
+  exiger(!loyalA(m) && !loyalA(autre), "L'un de vous est déjà engagé dans une alliance.");
+  m.allies[autre.id] = 1; autre.allies[m.id] = 1;
+  transmettre(P, m, m.trouves); transmettre(P, autre, autre.trouves);
+};
+export const pause = (P, m, on, t) => {
+  if (m.pause === on) return;
+  m.pause = on;
+  if (on) { m.pauseDepuis = P.journal.length; relayer(P, [...m.mots, ...m.file]); } else m.resume = m.pauseDepuis;
+  noter(P, t, `${m.nom} ${on ? 'fait une pause' : 'est de retour'}.`, m.id);
+};
+/** Un souvenir gagne des crans. Renvoie true s'il vient de devenir net. */
+const preciser = (P, m, i, crans) => {
+  const avant = net(i); i.crans = Math.min(3, i.crans + crans); i.faux = null;
+  if (avant || !net(i)) return false;
+  if (m.file.length) m.mots.push(m.file.shift());
+  return true;
+};
+
+export const JOUEUR = {
+  decouvert(P, m) { m.decouvert = true; },
+  entendre(P, m, a, t) {
+    exiger(t >= m.saisieApres, `Trop d'essais sans effet. Réessaie dans ${attente(m.saisieApres - t)}.`);
+    const cle = cleMot(a.mot); exiger(cle, 'Écris le mot entendu.');
+    const x = tenu(P, a.qui); exiger(x !== m, 'Choisis la personne qui a dit ce mot.');
+    const ss = fiche(P, m.perso).identite, porte = x.mots.some(y => cleMot(y) === cle);
+    const touches = ss.map(s => ({ s, i: m.identite[s.id], e: effet(s, cle) })).filter(o => o.e);
+    const utiles = touches.filter(o => !net(o.i) && !o.i.entendus.includes(cle));
+    if (touches.length && !utiles.length) return 'Ce mot ne t\'apporte plus rien.';
+    if (porte && utiles.length) {
+      let clair = false, avant = m.mots.length;
+      for (const { s, i, e } of utiles) {
+        i.entendus.push(cle);
+        if (e === 1) i.faux = s.trompeurs.find(y => cleMot(y.mot) === cle).image; else clair = preciser(P, m, i, e - 1) || clair;
+      }
+      m.echecs = 0;
+      if (utiles.some(o => o.e > 1) && lien(P, m.perso, x.perso) && !m.impressions.includes(x.id)) m.impressions.push(x.id);
+      return `${clair ? 'Un souvenir devient net.' : 'Une image change.'}${m.mots.length > avant ? ' Un nouveau mot te vient.' : ''}`;
+    }
+    const proche = touches.length || ss.some(s => (P.histoire.themes[s.theme] ?? []).some(y => cleMot(y) === cle));
+    if (++m.echecs >= ESSAIS) { m.echecs = 0; m.saisieApres = t + delais(P).saisie; }
+    return proche ? "C'est proche." : 'Rien ne vient.';
+  },
+  nommer(P, m, a, t) {
+    exiger(!m.nomTrouve, 'Tu connais déjà ton nom.');
+    exiger(peutNommer(m), 'Tu ne te souviens pas encore assez.');
+    exiger(t >= m.nomApres, `Réessaie dans ${attente(m.nomApres - t)}.`);
+    exiger(a.nom === null || liste(P).includes(a.nom), 'Choisis un nom.');
+    if (a.nom !== nomJuste(fiche(P, m.perso))) { m.nomApres = t + delais(P).nom; return "Non. Ce n'est pas toi."; }
+    m.nomTrouve = true;
+    return 'Oui. Tout te revient.';
+  },
+  face(P, m, a, t) {
+    const x = tenu(P, a.qui); exiger(x !== m, 'Choisis quelqu\'un d\'autre.');
+    exiger(!m.faces[x.id], 'Vous avez déjà eu votre face-à-face.');
+    exiger(t >= m.faceApres, `Prochain face-à-face dans ${attente(m.faceApres - t)}.`);
+    if (x.face !== m.id) { m.face = x.id; m.refus = m.refus.filter(i => i !== x.id); return; }
+    exiger(t >= x.faceApres, `${x.nom} doit encore attendre ${attente(x.faceApres - t)}.`);
+    const r = lien(P, m.perso, x.perso) ? 'lien' : 'rien';
+    for (const [p, q] of [[m, x], [x, m]]) { p.face = null; p.faces[q.id] = r; p.faceApres = t + delais(P).face; }
+    return r === 'lien' ? 'Une scène te revient.' : 'Rien ne vient.';
+  },
+  refuserFace(P, m, a) { const x = tenu(P, a.qui); if (x.face === m.id) { x.face = null; if (!x.refus.includes(m.id)) x.refus.push(m.id); } },
+  annulerFace(P, m) { m.face = null; },
+  indice(P, m, a) {
+    const v = normaliser(a.mot); exiger(v, 'Écris le mot de la carte.');
+    const i = P.histoire.indices.find(i => normaliser(i.mot) === v) ?? refuser('Ce mot ne correspond à aucun indice.');
+    exiger(!connus(P, m).includes(i.mot), 'Tu connais déjà cet indice.');
+    m.trouves.push(i.mot); transmettre(P, m, [i.mot]);
+    return `Indice ajouté : ${i.titre}`;
+  },
+  partager(P, m, a, t) {
+    exiger(connus(P, m).includes(a.mot), 'Tu ne connais pas cet indice.');
+    if (estPartage(P, a.mot)) return;
+    P.partages.push({ mot: a.mot, par: m.id });
+    noter(P, t, `${m.nom} a versé « ${indice(P, a.mot).titre} » au dossier commun.`, m.id);
+  },
+  lu(P, m, a) { if (souvenirs(P, m).some(s => s.id === a.id) && !m.lus.includes(a.id)) m.lus.push(a.id); },
+  mission(P, m, a) {
+    exiger(Number.isInteger(a.i) && a.i >= 0 && a.i < missionsDe(P, m).length, 'Mission inconnue.');
+    m.missions[a.i] = !!a.fait;
+  },
+  proposer(P, m, a) {
+    const x = tenu(P, a.qui);
+    exiger(x !== m && !m.allies[x.id], 'Alliance impossible.');
+    exiger(!loyalA(m), 'Tu as déjà un allié.');
+    if (m.offres.includes(x.id)) { allier(P, m, x); m.offres = m.offres.filter(o => o !== x.id); return; }
+    if (!x.offres.includes(m.id)) x.offres.push(m.id);
+  },
+  annulerOffre(P, m) { table(P).forEach(x => { x.offres = x.offres.filter(o => o !== m.id); }); },
+  accepter(P, m, a) {
+    exiger(m.offres.includes(a.qui), "Cette proposition n'existe plus.");
+    allier(P, m, tenu(P, a.qui)); m.offres = m.offres.filter(o => o !== a.qui);
+  },
+  refuser(P, m, a) { m.offres = m.offres.filter(o => o !== a.qui); },
+  trahir(P, m, a) { exiger(m.allies[tenu(P, a.qui).id] === 1, "Vous n'êtes pas alliés."); m.allies[a.qui] = 2; },
+  pause(P, m, a, t) { pause(P, m, !!a.on, t); },
+  resumeLu(P, m) { m.resume = null; },
+  carnet(P, m, a) { carnet(m, a); },
+  accuser(P, m, a, t) {
+    const x = tenu(P, a.qui);
+    exiger(x !== m, "Tu ne peux pas t'accuser.");
+    exiger(!(P.ouvert && m.accuse), 'Le dénouement est ouvert, ton accusation ne change plus.');
+    exiger(!a.mort || liste(P).includes(a.mort), 'Ce nom n\'est pas sur la liste.');
+    if (!m.accuse) noter(P, t, `${m.nom} a scellé son accusation.`, m.id);
+    m.accuse = x.id; m.accuseMort = a.mort || null; m.pourquoi = String(a.pourquoi ?? '').slice(0, 1000);
+  },
+};
+// L'autre souvenir doit au moins être trouble. Une fausse image compte aussi, sinon ce refus la trahirait.
+const peutNommer = m => { const l = Object.values(m.identite); return l.some(net) && l.every(i => i.crans > 0 || i.faux); };
+
+export const ORGA = {
+  /** Débloque un joueur sans rien montrer à l'organisateur : même réponse qu'il reste ou non quelque chose à retrouver. */
+  aider(P, m, a, t) {
+    const x = tenu(P, a.id), i = Object.values(x.identite).filter(i => !net(i)).sort((a, b) => b.crans - a.crans)[0];
+    if (i) preciser(P, x, i, 3);
+    noter(P, t, `L'organisation a envoyé un souvenir à ${x.nom}.`);
+    return 'Souvenir envoyé';
+  },
+};
+
+/* ---------- Ce que voit un joueur ---------- */
+export function completerVue(P, m, v, { t, enLigne }) {
+  const H = P.histoire, js = table(P), T = x => texteDe(P, x), reste = d => Math.max(0, d - t);
+  // Ordre d'arrivée des joueurs : l'ordre du scénario donnerait les identités.
+  v.depot = H.depot; v.questions = H.questions; v.reveil = H.reveil; v.liste = liste(P);
+  v.table = js.map(x => ({ id: x.id, nom: x.nom, etat: etatJoueur(x), pause: x.pause }));
+  v.journal = P.journal.slice(-12).map(({ t, x }) => ({ t, x }));
+  if (m.orga) v.orga = {
+    membres: P.membres.map(x => ({ id: x.id, nom: x.nom, joue: !!x.perso, etat: x.perso ? etatJoueur(x) : 'Organise', pause: !!x.pause, accuse: !!x.accuse, enLigne: x.fictif || enLigne.has(x.id) })),
+    enveloppes: H.indices.map((_, i) => !!P.enveloppes[i]), reste: H.indices.length - P.partages.length, scelles: js.filter(x => x.accuse).length };
+
+  if (m.perso) {
+    const c = fiche(P, m.perso), k = connus(P, m), s = souvenirs(P, m), sg = P.signes[c.id], joue = id => P.roles.includes(id);
+    v.moi = {
+      id: m.id, objet: H.objets[sg.objet].toi, tic: H.tics[sg.tic].toi, image: T(c.image), mots: m.mots,
+      identite: c.identite.map(x => { const i = m.identite[x.id];
+        return { texte: T(i.faux ?? (i.crans ? x.crans[i.crans - 1] : x.sensation)), etat: net(i) ? 'net' : i.crans || i.faux ? 'trouble' : 'sensation' }; }),
+      saisie: reste(m.saisieApres), peutNommer: peutNommer(m), nomApres: reste(m.nomApres),
+      fiche: !m.nomTrouve ? null : { nom: c.nom, surListe: !c.horsListe, bio: T(c.bio), secret: T(c.secret),
+        liens: [...H.liens.filter(l => l.entre.includes(c.id) && l.entre.every(joue)).map(l => ({ avec: fiche(P, l.entre.find(i => i !== c.id)).nom, phrase: T(l[c.id].phrase) })),
+          ...(c.autresLiens ?? []).map(l => ({ avec: [H.mort, ...H.absents].find(x => x.id === l.avec).nom, phrase: T(l.phrase) }))].sort((a, b) => a.avec.localeCompare(b.avec, 'fr')) },
+      souvenirs: s.map(x => ({ id: x.id, titre: T(x.titre), texte: T(x.texte), coupable: !!x.coupable, lu: m.lus.includes(x.id) })), manque: m.nomTrouve && c.souvenirs.length > s.length,
+      impressions: Object.fromEntries(m.impressions.map(id => [id, T(lien(P, c.id, tenu(P, id).perso)[c.id].impression)])),
+      face: m.face, faceApres: reste(m.faceApres), demandes: js.filter(x => x.face === m.id).map(x => x.id), refus: m.refus,
+      faces: Object.fromEntries(Object.entries(m.faces).map(([id, r]) => [id, r === 'lien' ? T(lien(P, c.id, tenu(P, id).perso)[c.id].scene) : null])),
+      missions: missionsDe(P, m).map((x, i) => ({ texte: T(x), fait: !!m.missions[i] })), score: score(P, m),
+      allies: m.allies, offres: m.offres.filter(o => !m.allies[o]), envoyees: js.filter(x => x.offres.includes(m.id) && !m.allies[x.id]).map(x => x.id),
+      indices: k.map(x => { const p = P.partages.find(p => p.mot === x), i = indice(P, x);
+        return { mot: x, titre: T(i.titre), texte: T(i.texte), partage: !!p, par: p?.par ?? null, trouve: m.trouves.includes(x), recu: m.recus[x] ?? null }; }),
+      relais: Object.fromEntries(js.filter(x => x !== m && x.pause && fiche(P, x.perso).relais).map(x => { const r = fiche(P, x.perso).relais; return [x.id, r.besoin.every(b => k.includes(b)) ? T(r.texte) : null]; })),
+      decouvert: m.decouvert, pause: m.pause, accuse: m.accuse, accuseMort: m.accuseMort, pourquoi: m.pourquoi,
+      resume: m.resume === null ? null : P.journal.slice(m.resume).filter(l => l.qui !== m.id).map(({ t, x }) => ({ t, x })),
+    };
+  }
+  if (P.ouvert && (m.accuse || !m.perso)) {
+    const voix = {}; js.forEach(x => { if (x.accuse) voix[x.accuse] = (voix[x.accuse] ?? 0) + 1; });
+    v.fin = { coupables: js.filter(x => H.coupables.includes(x.perso)).map(x => x.id), mort: H.mort.nom, texte: H.denouement.map(T), voix,
+      identites: js.map(x => ({ id: x.id, nom: fiche(P, x.perso).nom })),
+      total: js.filter(x => x.accuse).length, enAttente: js.filter(x => !x.accuse).length,
+      scores: js.map(x => ({ id: x.id, n: score(P, x) })).sort((a, b) => b.n - a.n).slice(0, 3),
+      trahisons: js.flatMap(x => Object.keys(x.allies).filter(a => x.allies[a] === 2).map(a => ({ de: x.id, a }))) };
+  }
+  return v;
+}

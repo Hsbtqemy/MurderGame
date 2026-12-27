@@ -1,0 +1,95 @@
+// Vérification d'une histoire en mode amnésie. Même contrat que verifier() : { erreurs, avis }.
+import { normaliser } from './scenario.js';
+import { cleMot, distribuer } from './amnesie.js';
+
+const texte = v => typeof v === 'string' && v.trim() !== '';
+const liste = v => Array.isArray(v) ? v : [];
+const objet = v => !!v && typeof v === 'object' && !Array.isArray(v);
+// Les rôles sont tirés au sort : « tu es arrivé » ne convient pas à tout le monde.
+const ACCORD = /\b(?:tu\s+(?:es|étais|seras|serais|as été|te sens|te sentais)|tu\s+t['’](?:es|étais))\s+(?:(?:pas|plus|trop|très|bien|mal|si|encore|toujours|déjà|jamais|tout|toute)\s+)*(\p{L}*(?:é|ée|i|ie|u|ue|eux|euse|if|ive|ain|aine|ant|ante|ent|ente)|seule?|assise?|prise?|morte?|fière?|inquiète?|jalouse?|surprise?|mise?)(?![\p{L}])/iu;
+const COD = /\bt['’](?:a|as|ont|avait|avaient|aurait)\s+(?:\p{L}+\s+)?(abandonn|quitt|trahi|bless|oubli|aim|détest|sauv|vir|licenci|embauch|humili|reconnu|surpris|chass|aid|remplac|élev)(ée?|e?)(?![\p{L}])/iu;
+const INVARIABLES = new Set(['aussi', 'ici', 'ainsi', 'souvent', 'vraiment', 'maintenant', 'pourtant', 'avant', 'devant', 'autant', 'lui', 'parmi', 'celui', 'qui', 'demi']);
+
+export function verifierAmnesie(h) {
+  const erreurs = [], avis = [], fin = () => ({ erreurs, avis });
+  const exige = (o, champs, ou) => champs.forEach(c => texte(o?.[c]) || erreurs.push(`${ou} : « ${c} » manque ou est vide.`));
+  exige(h, ['titre', 'intro', 'reveil', 'question', 'depot'], 'Scénario');
+  for (const c of ['personnages', 'absents', 'tics', 'objets', 'liens', 'indices', 'questions', 'denouement', 'coupables'])
+    if (!Array.isArray(h[c]) || !h[c].length) erreurs.push(`Scénario : la liste « ${c} » manque ou est vide.`);
+  for (const c of ['personnages', 'absents', 'tics', 'objets', 'liens', 'indices']) if (liste(h[c]).some(x => !objet(x))) erreurs.push(`Scénario : « ${c} » contient un élément mal écrit.`);
+  if (!objet(h.themes)) erreurs.push('Scénario : « themes » manque.');
+  if (!objet(h.mort)) erreurs.push('Scénario : « mort » manque.');
+  if (erreurs.length) return fin();
+
+  const unique = (l, quoi) => { const vus = new Set(); for (const v of l) { if (vus.has(v)) erreurs.push(`${quoi} en double : « ${v} ».`); vus.add(v); } };
+  const gens = [...h.personnages, h.mort, ...h.absents], ids = new Set(gens.map(x => x.id)), joues = new Set(h.personnages.map(p => p.id)), cartes = new Set(h.indices.map(i => i.mot));
+  gens.forEach(x => { exige(x, ['id', 'nom'], `« ${x.nom || x.id} »`); if (!/^[a-z0-9-]+$/.test(x.id ?? '')) erreurs.push(`« ${x.nom} » : « id » n'accepte que des minuscules sans accent, des chiffres et des tirets.`); });
+  unique(gens.map(x => x.id), 'Identifiant'); unique(gens.map(x => normaliser(x.nom)), 'Nom');
+  unique(h.indices.map(i => normaliser(i.mot)), 'Mot de carte');
+  h.indices.forEach((i, n) => exige(i, ['mot', 'titre', 'texte'], `Indice ${n + 1}`));
+  h.questions.forEach((q, n) => texte(q) || erreurs.push(`Question ${n + 1} : vide.`));
+  h.denouement.forEach((q, n) => texte(q) || erreurs.push(`Dénouement, paragraphe ${n + 1} : vide.`));
+  h.tics.forEach((x, n) => exige(x, ['toi', 'autre'], `Tic ${n + 1}`)); h.objets.forEach((x, n) => exige(x, ['toi', 'autre'], `Objet ${n + 1}`));
+  for (const [k, l] of Object.entries(h.themes)) if (!Array.isArray(l) || !l.every(texte)) erreurs.push(`Thème « ${k} » : une liste de mots est attendue.`);
+  const besoins = (b, ou) => Array.isArray(b) ? b.forEach(m => cartes.has(m) || erreurs.push(`${ou} : la carte « ${m} » n'existe pas.`)) : erreurs.push(`${ou} : « besoin » doit être une liste.`);
+
+  for (const p of h.personnages) {
+    const ou = `Personnage « ${p.nom} »`;
+    exige(p, ['image', 'bio', 'secret'], ou);
+    for (const c of ['missions', 'souvenirs', 'identite']) if (!Array.isArray(p[c])) erreurs.push(`${ou} : « ${c} » doit être une liste.`);
+    if (liste(p.identite).length !== 2) erreurs.push(`${ou} : il faut exactement deux souvenirs dans « identite ».`);
+    for (const [n, s] of liste(p.identite).entries()) {
+      const la = `${ou}, souvenir d'identité ${n + 1}`;
+      if (!objet(s)) { erreurs.push(`${la} : mal écrit.`); continue; }
+      exige(s, ['id', 'theme', 'sensation'], la);
+      if (texte(s.theme) && !Object.hasOwn(h.themes, s.theme)) erreurs.push(`${la} : le thème « ${s.theme} » n'est pas dans « themes ».`);
+      if (liste(s.crans).length !== 3 || !s.crans.every(texte)) erreurs.push(`${la} : « crans » doit contenir trois textes.`);
+      if (!liste(s.coeur).length || liste(s.voisins).length < 2 || ![...liste(s.coeur), ...liste(s.voisins)].every(texte)) erreurs.push(`${la} : il faut au moins un mot dans « coeur » et deux dans « voisins ».`);
+      if (s.trompeurs !== undefined && !(Array.isArray(s.trompeurs) && s.trompeurs.every(x => texte(x?.mot) && texte(x?.image)))) erreurs.push(`${la} : chaque élément de « trompeurs » a un « mot » et une « image ».`);
+      else unique([...liste(s.coeur), ...liste(s.voisins), ...liste(s.trompeurs).map(x => x.mot)].map(cleMot), `${la}, mot`);
+    }
+    for (const m of liste(p.souvenirs)) { exige(m, ['id', 'titre', 'texte'], `${ou}, souvenir`); besoins(m.besoin, `${ou}, souvenir « ${m.titre} »`); }
+    if (p.relais) { exige(p.relais, ['texte'], `${ou}, relais`); besoins(p.relais.besoin, `${ou}, relais`); }
+    for (const l of liste(p.autresLiens)) { exige(l, ['phrase'], `${ou}, autre lien`); if (!ids.has(l?.avec) || joues.has(l?.avec)) erreurs.push(`${ou} : « autresLiens » ne relie qu'au mort ou à un absent.`); }
+  }
+  unique(h.personnages.flatMap(p => [...liste(p.identite), ...liste(p.souvenirs)].map(s => s?.id)), 'Identifiant de souvenir');
+  const paires = [];
+  h.liens.forEach((l, n) => {
+    const ou = `Lien ${n + 1}`;
+    if (liste(l.entre).length !== 2 || l.entre[0] === l.entre[1] || !l.entre.every(i => joues.has(i))) return erreurs.push(`${ou} : « entre » doit citer deux personnages différents.`);
+    paires.push([...l.entre].sort().join(' et ')); l.entre.forEach(i => exige(l[i], ['impression', 'phrase', 'scene'], `${ou}, côté « ${i} »`));
+  });
+  unique(paires, 'Lien');
+  const noyau = h.personnages.filter(p => p.indispensable), intrus = h.personnages.filter(p => p.horsListe);
+  if (noyau.length < 3) erreurs.push('Il faut au moins trois personnages « indispensable ».');
+  if (h.absents.length < 1 + intrus.length) erreurs.push(`Il faut ${1 + intrus.length} absents : un, plus un par personnage hors liste.`);
+  for (const c of h.coupables) {
+    const p = h.personnages.find(p => p.id === c);
+    if (!p) { erreurs.push(`Le coupable « ${c} » n'est pas un personnage.`); continue; }
+    if (!p.indispensable) erreurs.push(`Le coupable « ${c} » doit être « indispensable ».`);
+    if (!liste(p.souvenirs).some(m => m.coupable)) avis.push(`Le coupable « ${c} » n'a aucun souvenir marqué « coupable ».`);
+  }
+
+  // Tous les textes montrés aux joueurs, pour les marqueurs et les accords.
+  const textes = []; (function lire(o, ou) { if (typeof o === 'string') textes.push([ou, o]); else if (o && typeof o === 'object') for (const [k, v] of Object.entries(o)) lire(v, ou ? `${ou}.${k}` : k); })(h, '');
+  const cites = new Set();
+  for (const [ou, x] of textes) {
+    for (const m of x.match(/\{[^}]*\}/g) ?? []) { const [, id] = m.match(/^\{(?:tic|objet):([a-z0-9-]+)\}$/) ?? []; if (!id || !ids.has(id)) erreurs.push(`${ou} : « ${m} » n'est pas reconnu.`); else if (!joues.has(id)) cites.add(id); }
+    const a = x.match(ACCORD), c = x.match(COD);
+    if (a && !INVARIABLES.has(a[1].toLowerCase())) avis.push(`${ou} : « ${a[0]} » s'accorde peut-être au masculin ou au féminin.`);
+    else if (c) avis.push(`${ou} : « ${c[0]} » s'accorde peut-être au masculin ou au féminin.`);
+  }
+  for (const c of ['tics', 'objets']) if (h[c].length < h.personnages.length + cites.size) erreurs.push(`« ${c} » : il en faut au moins ${h.personnages.length + cites.size}.`);
+  if (erreurs.length) return fin();
+
+  // Un texte d'identité ne doit pas nommer quelqu'un qui peut manquer à la partie.
+  const prenom = x => normaliser(x.nom).split(' ')[0], fragiles = h.personnages.filter(p => !p.indispensable || p.horsListe);
+  for (const p of h.personnages) for (const f of fragiles) if (f !== p) {
+    const m = new RegExp(`(^|[^A-Z])${prenom(f).replace(/[^A-Z-]/g, '.')}([^A-Z]|$)`);
+    if ([p.image, ...p.identite.flatMap(s => [s.sensation, ...s.crans, ...(s.trompeurs ?? []).map(t => t.image)])].some(x => m.test(normaliser(x)))) avis.push(`Personnage « ${p.nom} » : un texte d'identité nomme « ${f.nom} », qui peut ne pas être sur la liste.`);
+  }
+  // Partie jouée d'avance à chaque effectif : les mots confiés suffisent-ils à tout retrouver ?
+  const ordre = [...noyau, ...h.personnages.filter(p => !p.indispensable)].map(p => p.id);
+  for (let n = noyau.length; n <= ordre.length; n++) { const r = ordre.slice(0, n); if (!distribuer(h, r, r).complet) avis.push(`À ${n} joueurs, les mots confiés ne suffisent pas à rendre nets tous les souvenirs d'identité. Un mot touche peut-être trop de personnages.`); }
+  return fin();
+}
