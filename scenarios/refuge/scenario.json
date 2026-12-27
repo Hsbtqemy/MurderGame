@@ -183,6 +183,21 @@
     { "mot": "RADIO", "titre": "La radio du gardien", "texte": "" }
   ],
   "questions": ["Qui suis-je ?", "Qui est qui ?", "Qui est mort ?", "Pourquoi avons-nous tout oublié ?", "Qui a tué, et pourquoi ?"],
+  "corbeau": {
+    "fiche": "Les lettres anonymes de la vallée, c'est toi. Tu connais une rumeur sur chaque nom. Écris, menace, exige. Puis regarde qui pâlit.",
+    "missions": ["Obtiens qu'une personne fasse ce que ton message exige.", "Fais accuser quelqu'un d'autre d'être le corbeau.", "Provoque une dispute entre deux personnes avec tes messages."],
+    "phrases": ["Je sais ce que tu as fait.", "Offre un verre à quelqu'un, ou je parle.", "Quelqu'un ici te ment. Cherche.", "Change de place tout de suite. Je te regarde."],
+    "rumeurs": {
+      "camille": "On dit que ses papiers ne sont pas en règle.",
+      "sacha": "On dit que son retour ici n'a rien d'un hasard.",
+      "lou": "On dit que des lettres arrivent déjà ouvertes.",
+      "alex": "On dit que ses comptes ne tombent jamais juste.",
+      "charlie": "On dit que sa soupe fait très bien dormir.",
+      "dominique": "On dit que sa parole s'achète.",
+      "alix": "On dit que son voyage cachait autre chose.",
+      "claude": "On dit que ses dettes courent toute la vallée."
+    }
+  },
   "missionCoupable": "Fais soupçonner quelqu'un d'autre par au moins deux personnes.",
   "versions": [
     {

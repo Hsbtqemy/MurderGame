@@ -153,7 +153,7 @@ export function demarrer({ port = 3000, hote = '127.0.0.1', donnees = path.join(
       return;
     }
     if (verbe === 'action' && post) {
-      if (['indice', 'signe', 'denoncer', 'entendre'].includes(a.type)) limiter(`mot ${m.id}`, 20, 60_000);
+      if (['indice', 'signe', 'denoncer', 'entendre', 'corbeau'].includes(a.type)) limiter(`mot ${m.id}`, 20, 60_000);
       if (a.type === 'fictif') {
         if (!P.essai || !m.orga) throw new Http(403, 'Accès refusé.');
         const noms = ['Lina', 'Karim', 'Jeanne', 'Tom', 'Inès', 'Paul', 'Mei', 'Nour', 'Sacha', 'Rose', 'Ali'];

@@ -70,6 +70,19 @@ export function verifierAmnesie(h) {
     if (!liste(p.souvenirs).some(m => m.coupable)) avis.push(`Le coupable « ${c} » n'a aucun souvenir marqué « coupable ».`);
   }
 
+  if (h.corbeau !== undefined) {
+    const c = h.corbeau;
+    if (!objet(c)) erreurs.push('« corbeau » est mal écrit.');
+    else {
+      exige(c, ['fiche'], 'Corbeau');
+      for (const k of ['missions', 'phrases']) if (!liste(c[k]).length || !c[k].every(texte)) erreurs.push(`Corbeau : « ${k} » doit être une liste de textes.`);
+      if (liste(c.phrases).some(x => x.length > 140)) erreurs.push('Corbeau : une phrase prête dépasse 140 caractères.');
+      // L'absence d'une rumeur sur le mort ou un absent le désignerait.
+      for (const x of gens) if (!x.horsListe && !texte(c.rumeurs?.[x.id])) erreurs.push(`Corbeau : il manque la rumeur sur « ${x.nom} ».`);
+      for (const k of Object.keys(objet(c.rumeurs) ? c.rumeurs : {})) if (!ids.has(k)) erreurs.push(`Corbeau : la rumeur « ${k} » ne correspond à personne.`);
+    }
+  }
+
   // Tous les textes montrés aux joueurs, pour les marqueurs et les accords.
   const textes = []; (function lire(o, ou) { if (typeof o === 'string') textes.push([ou, o]); else if (o && typeof o === 'object') for (const [k, v] of Object.entries(o)) lire(v, ou ? `${ou}.${k}` : k); })(h, '');
   const cites = new Set();

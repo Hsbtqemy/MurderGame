@@ -16,6 +16,7 @@ const LINKS = { protege: ['protège', '#a8d5e2'], veut: ['en veut à', '#ff7657'
 const blank = () => ({ x: '', k: 'Entendu', who: [], q: '', c: '' });
 const carnetVide = () => ({ notes: [], ans: {}, links: [], tags: {}, mark: {}, goal: {}, wrong: {}, noms: {}, why: '', draft: blank() });
 const RULES = {
+  corbeau: "N'importe qui peut être le corbeau, même le coupable. Ses menaces ne prouvent rien.",
   dire: "Place-les naturellement. Ils réveillent peut-être la mémoire de quelqu'un.",
   entendre: "Le mot compte seulement s'il vient de la bonne personne. Trois essais sans effet, et il faut attendre.",
   mot: "Glisse ce mot dans une conversation. Cinq minutes sans être dénoncé, c'est gagné.",
@@ -47,6 +48,7 @@ function recevoir(v) {
   if (v.moi && v.mode === 'amnesie') {
     // Le serveur donne des durées : on les change en heures de fin, puis on redemande l'état à la première échéance.
     const attentes = ['saisie', 'nomApres', 'faceApres'].filter(k => v.moi[k] > 0).map(k => { const d = v.moi[k]; v.moi[k] = Date.now() + d; return d; });
+    if (v.moi.corbeau?.reste > 0) { const d = v.moi.corbeau.reste; v.moi.corbeau.reste = Date.now() + d; attentes.push(d); }
     if (attentes.length) finMot = setTimeout(charger, Math.min(...attentes) + 500);
   }
   if (v.moi?.mot?.etat === 'encours') { v.moi.mot.fin = Date.now() + v.moi.mot.reste; finMot = setTimeout(charger, v.moi.mot.reste + 500); }
@@ -80,7 +82,7 @@ async function perdu() {
 }
 
 /* Le serveur pousse chaque changement. Le téléphone se met en veille souvent : on se reconnecte au retour. */
-let pickMort = null;
+let pickMort = null, pickCorbeau = null;
 let source = null, dernier = 0;
 function ecouter() {
   source?.close();
@@ -225,6 +227,7 @@ const V = {
     return `${k.map((i, n) => `<div class="who" style="margin-top:28px">${face(i)}<div><h1 style="font-size:34px">${n ? 'Et' : "C'était"} ${nom(i)}</h1></div></div>`).join('')}
     <div class="paper ${coupable || ok ? 'ice-p' : ''}">${moi ? `<h3>${coupable ? (bon * 2 > f.total ? 'Tu as été démasqué' : "Tu t'en sors") : ok ? 'Tu avais raison' : `Tu accusais ${nom(moi.accuse)}`}</h3>` : ''}<p>${s(bon, 'accusation')} sur ${f.total} ${bon > 1 ? 'visaient' : 'visait'} juste.${f.enAttente ? ` ${f.enAttente > 1 ? `${f.enAttente} joueurs n'ont` : "1 joueur n'a"} pas encore accusé : pas de spoiler.` : ''}</p></div>
     ${f.identites ? `<h2>Qui était qui</h2>${f.identites.map(x => `<p><b>${nom(x.id)}</b> était ${esc(x.nom)}</p>`).join('')}<p>Dans la liste, la victime était <b>${esc(f.mort)}</b>.${moi?.accuseMort ? (moi.accuseMort === f.mort ? ' Tu avais trouvé.' : ` Tu pensais à ${esc(moi.accuseMort)}.`) : ''}</p>` : ''}
+    ${f.corbeau ? `<h2>Le corbeau</h2><p>C'était <b>${nom(f.corbeau.id)}</b>, avec ${s(f.corbeau.envoyees, 'message')}. ${f.corbeau.demasque ? 'La table a trouvé.' : 'La table ne l\'a pas démasqué.'}</p>` : ''}
     <h2>Ce qui s'est passé</h2>${f.texte.map(t => `<p>${esc(t)}</p>`).join('')}
     <h2>Côté missions</h2>${f.scores.map(x => `<p><b>${nom(x.id)}</b> : ${s(x.n, 'réussie')}</p>`).join('')}${f.trahisons.map(x => `<p><b>${nom(x.de)}</b> a trahi son alliance avec <b>${nom(x.a)}</b>.</p>`).join('')}
     <h2>Les accusations</h2>${Object.entries(f.voix).sort((a, b) => b[1] - a[1]).map(([i, n]) => `<div class="pers">${face(i)}<div><h3>${nom(i)}</h3><p>${n} voix</p></div></div>`).join('')}`;
@@ -316,6 +319,7 @@ function voile() {
   else if (m.pause) h = `<h1>Tu es en pause</h1><button class="go" id="o-resume">Reprendre la partie</button>`;
   else if (m.resume) h = `<h1>Pendant ton absence</h1>${m.resume.length ? journal(m.resume) : "<p>Il ne s'est rien passé.</p>"}<button class="go" id="o-recap" style="margin-top:20px">Continuer</button>`;
   // Même écran pour tous les souvenirs : une couleur différente trahirait le coupable aux voisins.
+  else if (tab !== 'orga' && (u = m.lettres?.findIndex(x => !x.lu)) >= 0) { mem = true; h = `<h1>Une lettre anonyme</h1><p>${esc(m.lettres[u].texte)}</p><p><b>Le corbeau</b></p><button class="go" data-lettre="${u}">Garder ça pour moi</button>`; }
   else if (tab !== 'orga' && (u = m.souvenirs.find(x => !x.lu))) { mem = true; h = `<h1>Un souvenir te revient</h1><h3 style="margin-bottom:12px">${esc(u.titre)}</h3><p>${esc(u.texte)}</p>${u.coupable ? '<p><b>À partir de maintenant, mens.</b></p>' : ''}<button class="go" data-mem="${esc(u.id)}">Garder ça pour moi</button>`; }
   const avant = o.hidden, change = poses.over !== (h ? `<div>${h}</div>` : '');
   o.className = mem ? 'mem' : ''; poserHtml(o, h ? `<div>${h}</div>` : ''); o.hidden = !h; document.body.style.overflow = h ? 'hidden' : '';
@@ -356,6 +360,7 @@ document.addEventListener('submit', async e => {
   }
   if (f === 'f-code' && await agir('indice', { mot: v('#i-code') })) vider('#i-code');
   if (f === 'f-entendre') { if (!v('#i-quia')) msg = 'Choisis qui a dit ce mot.'; else if (await agir('entendre', { mot: v('#i-entendu'), qui: v('#i-quia') })) vider('#i-entendu'); }
+  if (f === 'f-corbeau' && await agir('corbeau', { nom: v('#i-cnom'), texte: v('#i-ctexte') })) { vider('#i-ctexte'); vider('#i-cnom'); }
   if (f === 'f-nom') { const n = v('#i-monnom'); if (n) await agir('nommer', { nom: n === '-' ? null : n }); else msg = 'Choisis un nom.'; }
   if (f === 'f-sign' && await agir('signe', { mot: v('#i-sign') })) vider('#i-sign');
   if (f === 'f-deno' && await agir('denoncer', { qui: v('#i-dw'), mot: v('#i-dm') })) vider('#i-dm');
@@ -383,6 +388,7 @@ document.addEventListener('change', async e => {
   } else if (t.id === 'i-nq') { K.draft.q = t.value === '' ? '' : +t.value; noterCarnet(); }
   else if (d.hypo) { K.noms[d.hypo] = t.value; noterCarnet(); }
   else if (t.id === 'i-mort') pickMort = t.value;
+  else if (t.id === 'i-corbeau') pickCorbeau = t.value;
   else if (t.id === 'i-nc') { K.draft.c = t.value; noterCarnet(); }
 });
 async function inviter() {
@@ -418,6 +424,8 @@ document.addEventListener('click', async e => {
   else if (d.unlink) { K.links.splice(+d.unlink, 1); note = true; }
   else if (d.mark) { const [i, v] = d.mark.split('|'); K.mark[i] = v; note = true; }
   else if (d.acc) pick = d.acc;
+  else if (d.phrase) $('#i-ctexte').value = d.phrase;
+  else if (d.lettre) await agir('lettreLue', { i: +d.lettre });
   else if (d.face) await agir('face', { qui: d.face });
   else if (d.nonface) await agir('refuserFace', { qui: d.nonface });
   else if (d.aider) { if (certain('a' + d.aider)) await agir('aider', { id: d.aider }); }
@@ -441,7 +449,7 @@ document.addEventListener('click', async e => {
     case 'b-pause': await agir('pause', { on: true }); break; case 'o-resume': await agir('pause', { on: false }); break; case 'o-recap': await agir('resumeLu'); break;
     case 'b-help': await agir('reveler'); break;
     case 'b-open': if (certain('fin')) await agir('denouement'); break;
-    case 'b-seal': if (!(pick ?? E.moi.accuse)) msg = "Choisis d'abord un suspect."; else if (await agir('accuser', { qui: pick ?? E.moi.accuse, pourquoi: K.why, ...(estAmnesie() ? { mort: (pickMort ?? E.moi.accuseMort) || null } : {}) })) { pick = null; haut = E.ouvert; } break;
+    case 'b-seal': if (!(pick ?? E.moi.accuse)) msg = "Choisis d'abord un suspect."; else if (await agir('accuser', { qui: pick ?? E.moi.accuse, pourquoi: K.why, ...(estAmnesie() ? { mort: (pickMort ?? E.moi.accuseMort) || null, corbeau: (pickCorbeau ?? E.moi.accuseCorbeau) || null } : {}) })) { pick = null; haut = E.ouvert; } break;
     default: return;
   }
   // La découverte est finie dès qu'on la termine ou qu'on la passe.
@@ -449,7 +457,7 @@ document.addEventListener('click', async e => {
   if (note) noterCarnet();
   draw(haut); msg = '';
 });
-setInterval(() => { if ((E?.moi?.mot?.etat === 'encours' && tab === 'mis') || (E?.mode === 'amnesie' && [E.moi?.saisie, E.moi?.nomApres, E.moi?.faceApres].some(f => f > Date.now()))) pousse(); }, 20_000);
+setInterval(() => { if ((E?.moi?.mot?.etat === 'encours' && tab === 'mis') || (E?.mode === 'amnesie' && [E.moi?.saisie, E.moi?.nomApres, E.moi?.faceApres, E.moi?.corbeau?.reste].some(f => f > Date.now()))) pousse(); }, 20_000);
 
 /* ---------- Départ ---------- */
 draw();
