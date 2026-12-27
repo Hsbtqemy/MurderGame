@@ -1,6 +1,6 @@
 // Vérification d'une histoire en mode amnésie. Même contrat que verifier() : { erreurs, avis }.
 import { normaliser } from './scenario.js';
-import { cleMot, distribuer } from './amnesie.js';
+import { cleMot, distribuer, liste as invites } from './amnesie.js';
 
 const texte = v => typeof v === 'string' && v.trim() !== '';
 const liste = v => Array.isArray(v) ? v : [];
@@ -23,6 +23,7 @@ export function verifierAmnesie(h) {
 
   const unique = (l, quoi) => { const vus = new Set(); for (const v of l) { if (vus.has(v)) erreurs.push(`${quoi} en double : « ${v} ».`); vus.add(v); } };
   const gens = [...h.personnages, h.mort, ...h.absents], ids = new Set(gens.map(x => x.id)), joues = new Set(h.personnages.map(p => p.id)), cartes = new Set(h.indices.map(i => i.mot));
+  for (const x of [h.mort, ...h.absents]) if (x.genre !== undefined && !['f', 'm'].includes(x.genre)) erreurs.push(`« ${x.nom} » : « genre » vaut "f" ou "m".`);
   gens.forEach(x => { exige(x, ['id', 'nom'], `« ${x.nom || x.id} »`); if (!/^[a-z0-9-]+$/.test(x.id ?? '')) erreurs.push(`« ${x.nom} » : « id » n'accepte que des minuscules sans accent, des chiffres et des tirets.`); });
   unique(gens.map(x => x.id), 'Identifiant'); unique(gens.map(x => normaliser(x.nom)), 'Nom');
   unique(h.indices.map(i => normaliser(i.mot)), 'Mot de carte');
@@ -48,6 +49,7 @@ export function verifierAmnesie(h) {
       if (s.trompeurs !== undefined && !(Array.isArray(s.trompeurs) && s.trompeurs.every(x => texte(x?.mot) && texte(x?.image)))) erreurs.push(`${la} : chaque élément de « trompeurs » a un « mot » et une « image ».`);
       else unique([...liste(s.coeur), ...liste(s.voisins), ...liste(s.trompeurs).map(x => x.mot)].map(cleMot), `${la}, mot`);
     }
+    if (p.genre !== undefined && !['f', 'm'].includes(p.genre)) erreurs.push(`${ou} : « genre » vaut "f" ou "m".`);
     for (const m of liste(p.souvenirs)) { exige(m, ['id', 'titre', 'texte'], `${ou}, souvenir`); besoins(m.besoin, `${ou}, souvenir « ${m.titre} »`); }
     if (p.relais) { exige(p.relais, ['texte'], `${ou}, relais`); besoins(p.relais.besoin, `${ou}, relais`); }
     for (const l of liste(p.autresLiens)) { exige(l, ['phrase'], `${ou}, autre lien`); if (!ids.has(l?.avec) || joues.has(l?.avec)) erreurs.push(`${ou} : « autresLiens » ne relie qu'au mort ou à un absent.`); }
@@ -97,15 +99,26 @@ export function verifierAmnesie(h) {
   }
   if (h.sabotage !== undefined) {
     const S = h.sabotage;
-    if (!liste(S?.images).length || !S.images.every(texte)) erreurs.push('Sabotage : « images » doit être une liste de textes.');
+    if (!liste(S?.images).length || !S.images.every(x => texte(x) || texte(x?.image))) erreurs.push('Sabotage : « images » doit être une liste de { "image", "trait" }.');
     if (!liste(S?.objets).length || !S.objets.every(objet)) erreurs.push('Sabotage : « objets » doit être une liste.');
     else S.objets.forEach((x, n) => { exige(x, ['objet', 'idee'], `Sabotage, objet ${n + 1}`); if (Object.keys(x).length > 2) erreurs.push(`Sabotage, objet ${n + 1} : seulement « objet » et « idee ».`); });
-    unique([...h.personnages.flatMap(p => liste(p.identite).flatMap(s => liste(s?.trompeurs).map(t => t?.image))), ...liste(S?.images)], 'Fausse image');
+    unique([...h.personnages.flatMap(p => liste(p.identite).flatMap(s => liste(s?.trompeurs).map(t => t?.image))), ...liste(S?.images).map(x => x?.image ?? x)], 'Fausse image');
     // Sans objets au doute par défaut ni fausses images dans l'histoire, un coup du coupable se repère.
     if (trouvailles.filter(([, x]) => !x?.doute && !x?.verite).length < 3) avis.push('Sabotage : il faut au moins trois trouvailles sans « doute » ni « verite », sinon un objet glissé se repère.');
     if (h.personnages.flatMap(p => liste(p.identite).flatMap(s => liste(s?.trompeurs))).length < 3) avis.push('Sabotage : il faut au moins trois mots trompeurs, sinon une fausse image soufflée se repère.');
     if (!h.indices.some(i => i.marge)) avis.push('Sabotage : aucune carte n\'a de « marge », une note en marge viendra donc toujours du coupable.');
   }
+  // Dès qu'une fiche se remplit, tout souvenir et toute fausse image doit y écrire : un manque trahirait lequel est faux.
+  const identites = h.personnages.flatMap(p => liste(p.identite).map((s, n) => [`Personnage « ${p.nom} », souvenir d'identité ${n + 1}`, s ?? {}]));
+  if (identites.some(([, s]) => s.fiche !== undefined)) {
+    for (const [ou, s] of identites) {
+      if (liste(s.fiche).length !== 3 || !s.fiche.every(texte)) erreurs.push(`${ou} : « fiche » doit contenir trois traits.`);
+      if (liste(s.trompeurs).some(t => !texte(t?.trait))) erreurs.push(`${ou} : chaque mot trompeur doit avoir un « trait ».`);
+    }
+    if (liste(h.sabotage?.images).some(x => !texte(x?.trait))) erreurs.push('Sabotage : chaque image doit avoir un « trait ».');
+  }
+  const sans = h.personnages.filter(p => !p.genre).length;
+  if (sans && sans < h.personnages.length) avis.push('Certains personnages ont un « genre » et d\'autres non.');
   // Une note qui cite un nom absent de la liste désignerait un personnage non joué.
   const surs = new Set([...h.personnages.filter(p => p.indispensable && !p.horsListe).map(p => p.id), h.mort.id, h.absents[0].id]);
   for (const i of h.indices) if (i.marge !== undefined && !surs.has(i.marge)) erreurs.push(`Carte « ${i.mot} » : « marge » doit citer un personnage indispensable, le mort ou le premier absent.`);
@@ -115,6 +128,9 @@ export function verifierAmnesie(h) {
   const cites = new Set();
   for (const [ou, x] of textes) {
     for (const m of x.match(/\{[^}]*\}/g) ?? []) { const [, id] = m.match(/^\{(?:tic|objet):([a-z0-9-]+)\}$/) ?? []; if (!id || !ids.has(id)) erreurs.push(`${ou} : « ${m} » n'est pas reconnu.`); else if (!joues.has(id)) cites.add(id); }
+    // Un personnage dont le genre est connu de son joueur peut s'accorder.
+    const [, zone, n, reste] = ou.match(/^(personnages|liens)\.(\d+)\.(.*)$/) ?? [];
+    if (zone === 'personnages' ? h.personnages[n].genre : zone && h.personnages.find(p => p.id === reste.split('.')[0])?.genre) continue;
     const a = x.match(ACCORD), c = x.match(COD);
     if (a && !INVARIABLES.has(a[1].toLowerCase())) avis.push(`${ou} : « ${a[0]} » s'accorde peut-être au masculin ou au féminin.`);
     else if (c) avis.push(`${ou} : « ${c[0]} » s'accorde peut-être au masculin ou au féminin.`);
@@ -130,6 +146,14 @@ export function verifierAmnesie(h) {
   }
   // Partie jouée d'avance à chaque effectif : les mots confiés suffisent-ils à tout retrouver ?
   const ordre = [...noyau, ...h.personnages.filter(p => !p.indispensable)].map(p => p.id);
+  // La silhouette dit son genre au joueur : il doit rester assez de noms possibles.
+  if (h.personnages.some(p => p.genre)) {
+    if ([h.mort, ...h.absents].some(x => !x.genre)) avis.push('Ajoute « genre » au mort et aux absents, pour vérifier qu\'il reste assez de noms possibles. Il n\'est jamais montré.');
+    else for (let n = noyau.length; n <= ordre.length; n++) {
+      const genres = invites({ histoire: h, roles: ordre.slice(0, n) }).map(x => gens.find(g => g.nom === x).genre);
+      for (const [g, mot] of [['f', 'femme'], ['m', 'homme']]) { const k = genres.filter(x => x === g).length; if (k < 3) avis.push(`À ${n} joueurs, la liste compte ${k} nom(s) de ${mot} : il en faut au moins trois.`); }
+    }
+  }
   for (let n = noyau.length; n <= ordre.length; n++) { const r = ordre.slice(0, n); if (!distribuer(h, r, r).complet) avis.push(`À ${n} joueurs, les mots confiés ne suffisent pas à rendre nets tous les souvenirs d'identité. Un mot touche peut-être trop de personnages.`); }
   return fin();
 }

@@ -51,7 +51,7 @@ L'app la compose : les personnages joués, le mort et des absents, par ordre alp
 
 ## Écrire pour n'importe qui
 
-Les rôles sont tirés au sort. Évite tout ce qui s'accorde avec le joueur : écris « tu arrivais » plutôt que « tu es arrivé », et « Dominique te faisait confiance » plutôt que « Dominique t'a trahi ». Donne aux personnages des prénoms mixtes, et n'utilise ni « il » ni « elle » pour eux. Le vérificateur signale les accords douteux, sans les trouver tous.
+Les rôles sont tirés au sort. Sans `genre` sur le personnage, évite tout ce qui s'accorde avec le joueur : écris « tu arrivais » plutôt que « tu es arrivé », et « Dominique te faisait confiance » plutôt que « Dominique t'a trahi ». Donne aux personnages des prénoms mixtes, et n'utilise ni « il » ni « elle » pour eux. Le vérificateur signale les accords douteux, sans les trouver tous.
 
 ## Un souvenir d'identité
 
@@ -98,6 +98,16 @@ L'app les tire au sort. Dans tous les textes, `{tic:camille}` et `{objet:camille
 - `scene` est la moitié reçue lors du face-à-face.
 - Un lien avec un personnage non joué est ignoré.
 
+## La fiche qui se remplit
+
+Au départ, la fiche montre une silhouette et deux lignes vides. Chaque souvenir y écrit un trait, qui se précise à chaque cran. Un trait incertain porte un « ? ».
+
+- `"genre": "f"` ou `"m"` sur un personnage choisit la silhouette, visible par son joueur seulement. Les textes qui lui sont adressés peuvent alors s'accorder. Mets aussi `genre` sur `mort` et `absents` : il n'est jamais montré, mais le vérificateur s'en sert pour garantir au moins trois noms de chaque genre dans la liste, à tout effectif.
+- `"fiche": ["Souvent dehors la nuit", "Montre des choses aux autres", "Guide de montagne"]` dans un souvenir d'identité : un trait par cran, sans jamais le nom.
+- `"trait"` sur chaque mot trompeur et chaque image de `sabotage` : `{ "mot": "fusée", "image": "…", "trait": "Aime les grandes fêtes" }`.
+
+Tout est facultatif, mais dès qu'un souvenir a une `fiche`, tous les autres et toutes les fausses images doivent écrire sur la fiche. Sinon, un manque trahirait lesquelles sont fausses.
+
 ## Les trouvailles
 
 Facultatif. Un souvenir d'identité peut cacher un objet, trouvé au premier mot qui le touche, mot trompeur compris. Chacun doit pouvoir douter de soi.
@@ -129,7 +139,7 @@ Facultatif. Une fois son nom retrouvé et son souvenir `coupable` lu, le coupabl
 
 ```json
 "sabotage": {
-  "images": ["Une dispute derrière une porte."],
+  "images": [ { "image": "Une dispute derrière une porte.", "trait": "S'emporte facilement" } ],
   "objets": [ { "objet": "Un bouton de manche arraché.", "idee": "Il y a eu une lutte." } ]
 }
 ```

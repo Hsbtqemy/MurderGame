@@ -11,7 +11,7 @@ export function amnesie({ E, K, choix, cles, esc, s, nom, face, autres, avis, ch
   const hypothese = i => `<label for="hypo-${i}">C'est peut-être</label><select id="hypo-${i}" data-hypo="${i}" style="margin-bottom:12px"><option value="">Je ne sais pas</option>${options([...E().liste, 'Hors liste'], K().noms[i])}</select>`;
 
   const WIZ = [
-    () => `<h1>Qui es-tu ?</h1><p>${esc(E().reveil)}</p><p>À lire seul.</p>`,
+    m => `${silhouette(m.genre)}<h1>Qui es-tu ?</h1><p>${esc(E().reveil)}</p><p>À lire seul.</p>`,
     m => `<h1>Dans ta poche</h1><p>${esc(m.objet)}</p><h3>Ton tic</h3><p>${esc(m.tic)}</p><p>Joue-le sans en parler.</p>`,
     m => `<h1>Une image floue</h1><p>${esc(m.image)}</p>`,
     m => `<h1>Tes trois mots</h1>${mots(m)}<p>Glisse-les dans la conversation. Ils peuvent réveiller quelqu'un.</p>`,
@@ -19,6 +19,13 @@ export function amnesie({ E, K, choix, cles, esc, s, nom, face, autres, avis, ch
     () => `<h1>Les invités</h1><p>L'un de ces noms est peut-être le tien.</p><p>${E().liste.map(esc).join('<br>')}</p>`,
     () => `<h1>${esc(E().question)}</h1><p>Retrouve ton nom, puis cherche les cartes cachées et entre leur mot.</p><p><b>Tant que l'enquête n'est pas finie, le coupable, c'est peut-être toi.</b></p>`];
 
+  const TETES = {
+    f: '<path d="M28 58q-6-40 22-40t22 40q1 9 5 13H23q4-4 5-13z"/><path d="M12 100q2-26 28-28h20q26 2 28 28z"/>',
+    m: '<path d="M31 40q0-22 19-22t19 22q0 26-19 28-19-2-19-28z"/><path d="M8 100q2-26 30-30l12 6 12-6q28 4 30 30z"/>' };
+  const QUI = { f: 'Une femme', m: 'Un homme' };
+  const silhouette = g => `<svg class="ombre" viewBox="0 0 100 100" aria-hidden="true">${TETES[g] ?? '<circle cx="50" cy="42" r="21"/><path d="M12 100q2-28 38-28t38 28z"/>'}</svg>`;
+  /** Ce que le joueur sait de lui-même. Un trait incertain porte un « ? », qu'il soit vrai ou faux. */
+  const traits = m => m.traits.length ? `<ul class="traits">${m.traits.map(x => `<li${x.texte ? '' : ' class="vide" aria-label="Encore inconnu"'}>${x.texte ? `${esc(x.texte)}${x.sur ? '' : ' ?'}` : ''}</li>`).join('')}</ul>` : '';
   const nommer = m => {
     if (!m.peutNommer) return '<div class="hole">Tu ne sais pas encore qui tu es</div>';
     const n = attend(m.nomApres);
@@ -70,7 +77,7 @@ export function amnesie({ E, K, choix, cles, esc, s, nom, face, autres, avis, ch
   const V = {
     moi: () => {
       const m = E().moi, f = m.fiche;
-      return `<h1 style="margin:24px 0 16px">${f ? esc(f.nom) : 'Qui suis-je ?'}</h1>${erreur()}
+      return `<div class="who">${silhouette(m.genre)}<div><h1 style="font-size:34px">${f ? esc(f.nom) : 'Qui suis-je ?'}</h1>${QUI[m.genre] ? `<p>${QUI[m.genre]}</p>` : ''}</div></div>${erreur()}${traits(m)}
       ${f ? `${f.surListe ? '' : '<p class="stat">Ton nom n\'est pas sur la liste</p>'}<p>${esc(f.bio)}</p>` : nommer(m)}
       <div class="paper"><h3>Ton tic</h3><p>${esc(m.tic)}</p></div>
       ${f ? `<details id="d-secret"><summary>Ton secret</summary><div class="paper"><p>${esc(f.secret)}</p></div>${sabotage(m)}${corbeau(m)}</details>` : ''}

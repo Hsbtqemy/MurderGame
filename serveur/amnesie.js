@@ -204,7 +204,7 @@ export const JOUEUR = {
       let clair = false, avant = m.mots.length, objet = fouiller(m);
       for (const { s, i, e } of utiles) {
         i.entendus.push(cle);
-        if (e === 1) i.faux = s.trompeurs.find(y => cleMot(y.mot) === cle).image; else clair = preciser(P, m, i, e - 1) || clair;
+        if (e === 1) { const y = s.trompeurs.find(y => cleMot(y.mot) === cle); i.faux = y.image; i.fauxTrait = y.trait ?? null; } else clair = preciser(P, m, i, e - 1) || clair;
         if (!objet) objet = trouver(P, m, s);
       }
       m.echecs = 0;
@@ -214,7 +214,8 @@ export const JOUEUR = {
     // Un faux souvenir soufflé par le coupable attend un vrai mot sans effet : il passe alors pour un mot trompeur ordinaire.
     const p = poche(m), flous = ss.map(s => m.identite[s.id]).filter(i => !net(i) && !i.faux);
     if (p.leurre !== null && porte && !touches.length && flous.length) {
-      flous.sort((a, b) => a.crans - b.crans)[0].faux = P.histoire.sabotage.images[p.leurre];
+      const y = P.histoire.sabotage.images[p.leurre], i = flous.sort((a, b) => a.crans - b.crans)[0];
+      i.faux = y.image ?? y; i.fauxTrait = y.trait ?? null;
       p.leurre = null; (m.leurres ??= []).push(cle); m.echecs = 0; fouiller(m);
       return 'Une image change.';
     }
@@ -382,6 +383,8 @@ export function completerVue(P, m, v, { t, enLigne }) {
       id: m.id, objet: H.objets[sg.objet].toi, tic: H.tics[sg.tic].toi, image: T(c.image), mots: m.mots,
       identite: c.identite.map(x => { const i = m.identite[x.id];
         return { texte: T(i.faux ?? (i.crans ? x.crans[i.crans - 1] : x.sensation)), etat: net(i) ? 'net' : i.crans || i.faux ? 'trouble' : 'sensation' }; }),
+      // Une ligne fausse a la même forme qu'une ligne encore incertaine.
+      genre: c.genre ?? null, traits: !c.identite.some(x => x.fiche) ? [] : c.identite.map(x => { const i = m.identite[x.id], t = i.faux ? i.fauxTrait : i.crans ? x.fiche?.[i.crans - 1] : null; return { texte: t ? T(t) : null, sur: net(i) }; }),
       saisie: reste(m.saisieApres), peutNommer: peutNommer(m), nomApres: reste(m.nomApres),
       fiche: !m.nomTrouve ? null : { nom: c.nom, surListe: !c.horsListe, bio: T(c.bio), secret: T(c.secret),
         liens: [...H.liens.filter(l => l.entre.includes(c.id) && l.entre.every(joue)).map(l => ({ avec: fiche(P, l.entre.find(i => i !== c.id)).nom, phrase: T(l[c.id].phrase) })),
@@ -395,7 +398,7 @@ export function completerVue(P, m, v, { t, enLigne }) {
       poche: p.objets.map(o => { const x = contenu(P, o); return { objet: T(x.objet), idee: T(x.idee), doute: m.nomTrouve ? T(x.doute ?? DOUTE) : null, verite: m.nomTrouve && x.verite?.besoin.every(b => k.includes(b)) ? T(x.verite.texte) : null, lu: o.lu }; }),
       montres: p.montres.map(o => ({ de: o.de, objet: T(o.objet), texte: o.texte ? T(o.texte) : null, lu: o.lu })),
       sabotage: !sait ? null : { reste: reste(m.lettreApres), derniere: m.derniereCible, stades: Object.fromEntries(Object.entries(STADES).map(([k, x]) => [k, stade >= x])),
-        images: H.sabotage.images.map((x, n) => ({ n, texte: T(x) })).filter(x => !P.coups.some(c => c.type === 'image' && c.n === x.n)),
+        images: H.sabotage.images.map((x, n) => ({ n, texte: T(x.image ?? x) })).filter(x => !P.coups.some(c => c.type === 'image' && c.n === x.n)),
         objets: H.sabotage.objets.map((x, n) => ({ n, texte: T(x.objet) })).filter(x => !P.coups.some(c => c.type === 'objet' && c.n === x.n)),
         cartes: k.filter(x => !P.coups.some(c => c.type === 'note' && c.mot === x)) },
       lettres: lettresDe(P, m).map(l => ({ texte: l.texte, t: l.t, lu: l.lu })),
@@ -413,7 +416,7 @@ export function completerVue(P, m, v, { t, enLigne }) {
   if (P.ouvert && (m.accuse || !m.perso)) {
     const voix = {}; js.forEach(x => { if (x.accuse) voix[x.accuse] = (voix[x.accuse] ?? 0) + 1; });
     v.fin = { coupables: js.filter(x => H.coupables.includes(x.perso)).map(x => x.id), mort: H.mort.nom, corbeau: corbeauFin(P, js),
-      coups: (P.coups ?? []).map(c => ({ type: c.type, qui: c.qui ?? null, texte: T(c.type === 'image' ? H.sabotage.images[c.n] : c.type === 'objet' ? H.sabotage.objets[c.n].objet : `Demandez à ${c.nom}`), carte: c.mot ? indice(P, c.mot).titre : null })), texte: H.denouement.map(T), voix,
+      coups: (P.coups ?? []).map(c => ({ type: c.type, qui: c.qui ?? null, texte: T(c.type === 'image' ? H.sabotage.images[c.n].image ?? H.sabotage.images[c.n] : c.type === 'objet' ? H.sabotage.objets[c.n].objet : `Demandez à ${c.nom}`), carte: c.mot ? indice(P, c.mot).titre : null })), texte: H.denouement.map(T), voix,
       identites: js.map(x => ({ id: x.id, nom: fiche(P, x.perso).nom })),
       total: js.filter(x => x.accuse).length, enAttente: js.filter(x => !x.accuse).length,
       scores: js.map(x => ({ id: x.id, n: score(P, x) })).sort((a, b) => b.n - a.n).slice(0, 3),

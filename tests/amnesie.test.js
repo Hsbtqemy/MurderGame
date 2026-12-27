@@ -19,11 +19,11 @@ function synthese(n) {
   const cote = (a, b) => ({ impression: `impression-${a}-${b}`, phrase: `phrase-${a}-${b}`, scene: `scene-${a}-${b}` });
   return { mode: 'amnesie', titre: 'Synthèse', intro: 'i', reveil: 'r', question: 'q', depot: 'd', questions: ['q1'], coupables: [ids[0]], denouement: ['fin-secrete'], missionCoupable: 'mission-coupable',
     corbeau: { fiche: 'fiche-corbeau', missions: ['mission-corbeau'], phrases: ['phrase-corbeau'], rumeurs: Object.fromEntries([...ids, 'mort', 'abs1', 'abs2'].map(i => [i, `rumeur-${i}`])) },
-    personnages: ids.map((id, i) => ({ id, nom: nom(i), ...(i < n - 2 ? { indispensable: true } : i === n - 1 ? { horsListe: true } : {}), image: `image-${id}`, bio: `bio-${id}`, secret: `secret-${id}`, missions: [`mission-${id}`],
-      identite: [0, 1].map(k => ({ id: `${id}-${k}`, theme: 'theme', sensation: `sensation-${id}-${k}`, crans: [1, 2, 3].map(c => `cran-${id}-${k}-${c}`), coeur: [`coeur${L(i)}${L(k)}`], voisins: [0, 1, 2].map(v => `autour${L((i * 2 + k + v * 3) % (2 * n))}`), trouvaille: { objet: `trouve-${id}-${k}`, idee: `idee-${id}-${k}`, ...(k ? {} : { proprietaire: { id: ids[(i + 1) % n], texte: `mien-${id}` } }), ...(k ? { doute: `doute-${id}-${k}`, verite: { besoin: ['DEUX'], texte: `verite-${id}-${k}` } } : {}) }, trompeurs: [{ mot: `faux${L(i)}${L(k)}`, image: `leurre-${id}-${k}` }] })),
+    personnages: ids.map((id, i) => ({ id, nom: nom(i), genre: i % 2 ? 'f' : 'm', ...(i < n - 2 ? { indispensable: true } : i === n - 1 ? { horsListe: true } : {}), image: `image-${id}`, bio: `bio-${id}`, secret: `secret-${id}`, missions: [`mission-${id}`],
+      identite: [0, 1].map(k => ({ id: `${id}-${k}`, theme: 'theme', sensation: `sensation-${id}-${k}`, crans: [1, 2, 3].map(c => `cran-${id}-${k}-${c}`), fiche: [1, 2, 3].map(c => `trait-${id}-${k}-${c}`), coeur: [`coeur${L(i)}${L(k)}`], voisins: [0, 1, 2].map(v => `autour${L((i * 2 + k + v * 3) % (2 * n))}`), trouvaille: { objet: `trouve-${id}-${k}`, idee: `idee-${id}-${k}`, ...(k ? {} : { proprietaire: { id: ids[(i + 1) % n], texte: `mien-${id}` } }), ...(k ? { doute: `doute-${id}-${k}`, verite: { besoin: ['DEUX'], texte: `verite-${id}-${k}` } } : {}) }, trompeurs: [{ mot: `faux${L(i)}${L(k)}`, image: `leurre-${id}-${k}`, trait: `faux-trait-${id}-${k}` }] })),
       souvenirs: [{ id: `s-${id}`, titre: 't', texte: `enquete-${id}`, besoin: ['CARTE'], ...(i ? {} : { coupable: true }) }] })),
-    mort: { id: 'mort', nom: 'Defunt Nom' }, absents: [{ id: 'abs1', nom: 'Absent Un' }, { id: 'abs2', nom: 'Absent Deux' }],
-    tics: ids.map((_, i) => ({ toi: `tic-toi-${i}`, autre: `tic-autre-${i}` })), objets: ids.map((_, i) => ({ toi: `objet-toi-${i}`, autre: `objet-autre-${i}` })), sabotage: { images: [0, 1, 2].map(i => `souffle-${i}`), objets: [0, 1, 2].map(i => ({ objet: `glisse-${i}`, idee: `idee-glisse-${i}` })) }, themes: { theme: ['improvise'] },
+    mort: { id: 'mort', nom: 'Defunt Nom', genre: 'm' }, absents: [{ id: 'abs1', nom: 'Absent Un', genre: 'f' }, { id: 'abs2', nom: 'Absent Deux', genre: 'm' }],
+    tics: ids.map((_, i) => ({ toi: `tic-toi-${i}`, autre: `tic-autre-${i}` })), objets: ids.map((_, i) => ({ toi: `objet-toi-${i}`, autre: `objet-autre-${i}` })), sabotage: { images: [0, 1, 2].map(i => ({ image: `souffle-${i}`, trait: `trait-souffle-${i}` })), objets: [0, 1, 2].map(i => ({ objet: `glisse-${i}`, idee: `idee-glisse-${i}` })) }, themes: { theme: ['improvise'] },
     liens: [...paires.values()].map(([a, b]) => ({ entre: [ids[a], ids[b]], [ids[a]]: cote(a, b), [ids[b]]: cote(b, a) })), indices: ['CARTE', 'DEUX', 'TROIS', 'QUATRE'].map((mot, i) => ({ mot, titre: `Titre ${mot}`, texte: `texte-${mot}`, ...(i === 1 ? { marge: ids[1] } : {}) })) };
 }
 const lancer = (h, n, attendus = 0) => {
@@ -56,9 +56,11 @@ function etanche(P, t = T) {
       if (!moi || m.faces[autre?.id] !== 'lien') non.push(l[id].scene);
     }
     const K = P.histoire.corbeau; if (K && !(m.perso === P.corbeau && m.nomTrouve)) non.push(K.fiche, ...K.missions, ...K.phrases, ...Object.values(K.rumeurs), '"rumeur"', '"envoyees":[{');
+    assert.equal(s.split('"genre"').length, 2, 'seul le genre du joueur est envoyé');
+    for (const p of P.histoire.personnages) for (const i of p.identite) non.push(...(i.fiche ?? []).filter((_, n) => p !== c || n !== m.identite[i.id].crans - 1), ...(p === c ? [] : (i.trompeurs ?? []).map(t => t.trait)));
     const S = P.histoire.sabotage, tenus = new Set([...(v.moi.poche ?? []).map(x => x.objet), ...(v.moi.montres ?? []).map(x => x.objet), ...(v.moi.sabotage?.objets ?? []).map(x => x.texte)]);
     for (const p of P.histoire.personnages) for (const i of p.identite) if (i.trouvaille) { if (!tenus.has(i.trouvaille.objet)) non.push(i.trouvaille.objet, i.trouvaille.idee); const { doute, verite, proprietaire } = i.trouvaille; if (proprietaire && !(v.moi.montres.some(x => x.objet === i.trouvaille.objet) && proprietaire.id === c.id)) non.push(proprietaire.texte); if (doute && !(p === c && m.nomTrouve)) non.push(doute); if (verite && !(p === c && m.nomTrouve && verite.besoin.every(b => k.has(b)))) non.push(verite.texte); }
-    if (S && !v.moi.sabotage) { non.push(...S.objets.filter(x => !tenus.has(x.objet)).map(x => x.objet), '"glisse"', '"coups"', '"file"', '"stades"'); const vues = v.moi.identite.map(x => x.texte); non.push(...S.images.filter(x => !vues.includes(x))); }
+    if (S && !v.moi.sabotage) { non.push(...S.objets.filter(x => !tenus.has(x.objet)).map(x => x.objet), '"glisse"', '"coups"', '"file"', '"stades"'); const vues = v.moi.identite.map(x => x.texte); non.push(...S.images.filter(x => !vues.includes(x.image)).flatMap(x => [x.image, x.trait])); }
     non.push(...P.histoire.denouement, ...P.histoire.indices.filter(i => !k.has(i.mot)).map(i => i.texte));
     const dedans = x => s.includes(x.startsWith('"') ? x : `"${JSON.stringify(x).slice(1, -1)}"`);
     for (const x of non) assert.ok(!dedans(x), `${m.nom} reçoit : ${x}`);
@@ -74,7 +76,7 @@ test('les histoires d\'amnésie sont valides, les fautives refusées', () => {
   for (const f of [s => { s.personnages[0].identite.pop(); }, s => { s.absents = []; }, s => { s.liens[0].entre = ['pa', 'zz']; }, s => { s.personnages[1].bio = 'voir {tic:zz}'; }, s => { s.tics.pop(); }, s => { s.personnages[0].identite[0].theme = 'x'; }, s => { s.personnages[0].nom = 'Defunt Nom'; }, s => { s.mode = 'autre'; }]) {
     const s = synthese(10); f(s); assert.ok(verifier(s).erreurs.length, String(f));
   }
-  const s = synthese(10); s.personnages[0].bio = 'Tu es arrivé hier.'; assert.match(verifier(s).avis.join(), /masculin ou au féminin/);
+  const s = synthese(10); s.personnages[0].bio = 'Tu es arrivé hier.'; delete s.personnages[0].genre; assert.match(verifier(s).avis.join(), /masculin ou au féminin/);
 });
 
 test('les mots se comparent sans article, accent ni pluriel', () => {
@@ -305,3 +307,16 @@ test('en scènes, l\'entracte fige les attentes et bloque lettres et coups', () 
   assert.equal(fait(P, x, { type: 'entendre', mot: 'girafe', qui: c.id }, min(35)), 'Rien ne vient.'); fait(P, c, { type: 'corbeau', nom: 'Defunt Nom', texte: 'x' }, min(35)); etanche(P);
   const Q = lancer(synthese(10), 10); assert.equal(vue(Q, Q.membres[0]).scene, null); refuse(() => fait(Q, Q.membres[0], { type: 'scene', on: false }), /continu/);
 });
+
+test('la fiche se remplit avec les souvenirs, et une fausse ligne ressemble à une ligne incertaine', () => {
+  for (const f of [s => { delete s.personnages[0].identite[0].fiche; }, s => { delete s.personnages[2].identite[1].trompeurs[0].trait; }, s => { delete s.sabotage.images[0].trait; }, s => { s.personnages[0].genre = 'x'; }]) { const s = synthese(10); f(s); assert.ok(verifier(s).erreurs.length, String(f)); }
+  const accord = synthese(10); accord.personnages[0].bio = 'Tu es arrivé hier.'; assert.deepEqual(verifier(accord).avis, []); accord.personnages.forEach(p => delete p.genre); assert.equal(verifier(accord).avis.length, 1);
+  const peu = structuredClone(refuge); peu.mort.genre = 'f'; assert.match(verifier(peu).avis.join(), /À 4 joueurs, la liste compte 2 nom\(s\) d/); delete peu.mort.genre; assert.match(verifier(peu).avis.join(), /jamais montré/);
+  const P = lancer(synthese(10), 10), [m, x] = P.membres, [a] = perso(P, m).identite, traits = () => vue(P, m).moi.traits;
+  assert.deepEqual(traits(), [{ texte: null, sur: false }, { texte: null, sur: false }]); assert.equal(vue(P, m).moi.genre, perso(P, m).genre);
+  const dit = mot => { x.mots.push(mot); fait(P, m, { type: 'entendre', mot, qui: x.id }); };
+  dit(a.trompeurs[0].mot); assert.deepEqual(traits()[0], { texte: a.trompeurs[0].trait, sur: false });
+  dit(a.voisins[0]); assert.deepEqual(traits()[0], { texte: a.fiche[0], sur: false }); dit(a.coeur[0]); assert.deepEqual(traits()[0], { texte: a.fiche[2], sur: true });
+  poserLeurre(P, m); x.mots.push('neutre'); fait(P, m, { type: 'entendre', mot: 'neutre', qui: x.id }); assert.deepEqual(traits()[1], { texte: 'trait-souffle-0', sur: false }); etanche(P);
+});
+const poserLeurre = (P, m) => { vue(P, m); m.poche.leurre = 0; };
