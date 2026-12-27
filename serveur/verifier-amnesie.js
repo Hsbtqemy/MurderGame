@@ -47,11 +47,13 @@ export function verifierAmnesie(h) {
       if (liste(s.crans).length !== 3 || !s.crans.every(texte)) erreurs.push(`${la} : « crans » doit contenir trois textes.`);
       if (!liste(s.coeur).length || liste(s.voisins).length < 2 || ![...liste(s.coeur), ...liste(s.voisins)].every(texte)) erreurs.push(`${la} : il faut au moins un mot dans « coeur » et deux dans « voisins ».`);
       if (s.trompeurs !== undefined && !(Array.isArray(s.trompeurs) && s.trompeurs.every(x => texte(x?.mot) && texte(x?.image)))) erreurs.push(`${la} : chaque élément de « trompeurs » a un « mot » et une « image ».`);
-      else unique([...liste(s.coeur), ...liste(s.voisins), ...liste(s.trompeurs).map(x => x.mot)].map(cleMot), `${la}, mot`);
+      for (const x of [...liste(s.coeur), ...liste(s.voisins), ...liste(s.trompeurs).map(x => x?.mot)]) if (texte(x) && !cleMot(x)) erreurs.push(`${la} : « ${x} » ne contient ni lettre ni chiffre.`);
+      if (Array.isArray(s.trompeurs ?? []) && liste(s.trompeurs).every(x => texte(x?.mot))) unique([...liste(s.coeur), ...liste(s.voisins), ...liste(s.trompeurs).map(x => x.mot)].map(cleMot), `${la}, mot`);
     }
     if (p.genre !== undefined && !['f', 'm'].includes(p.genre)) erreurs.push(`${ou} : « genre » vaut "f" ou "m".`);
     for (const m of liste(p.souvenirs)) { exige(m, ['id', 'titre', 'texte'], `${ou}, souvenir`); besoins(m.besoin, `${ou}, souvenir « ${m.titre} »`); }
     if (p.relais) { exige(p.relais, ['texte'], `${ou}, relais`); besoins(p.relais.besoin, `${ou}, relais`); }
+    if (p.autresLiens !== undefined && !Array.isArray(p.autresLiens)) erreurs.push(`${ou} : « autresLiens » doit être une liste.`);
     for (const l of liste(p.autresLiens)) { exige(l, ['phrase'], `${ou}, autre lien`); if (!ids.has(l?.avec) || joues.has(l?.avec)) erreurs.push(`${ou} : « autresLiens » ne relie qu'au mort ou à un absent.`); }
   }
   unique(h.personnages.flatMap(p => [...liste(p.identite), ...liste(p.souvenirs)].map(s => s?.id)), 'Identifiant de souvenir');
@@ -129,6 +131,12 @@ export function verifierAmnesie(h) {
       const lus = []; (function lire(o, cle) { if (typeof o === 'string') { if (!['id', 'theme', 'avec', 'mot'].includes(cle)) lus.push(o); } else if (o && typeof o === 'object') for (const [k, v] of Object.entries(o)) if (!['besoin', 'coeur', 'voisins'].includes(k)) lire(v, k); })(adresses(p));
       for (const x of lus) { const w = propres(p).find(w => normaliser(x).split(/[^A-Z]+/).includes(w)); if (w) erreurs.push(`Personnage « ${p.nom} » : avec « nomLibre », un texte qui lui est adressé ne doit pas dire son nom : « ${x.slice(0, 60)} ».`); }
     }
+  }
+  // Le nom d'un intrus n'est pas sur la liste : le lire ailleurs le démasquerait.
+  for (const f of h.personnages.filter(p => p.horsListe)) {
+    const siens = normaliser(f.nom).split(/[^A-Z]+/).filter(w => w.length > 1 && !gens.some(g => g !== f && normaliser(g.nom).split(/[^A-Z]+/).includes(w)));
+    const dit = o => typeof o === 'string' ? normaliser(o).split(/[^A-Z]+/).some(w => siens.includes(w)) : !!o && typeof o === 'object' && Object.entries(o).some(([k, v]) => !['id', 'avec', 'entre'].includes(k) && dit(v));
+    for (const p of h.personnages) if (p !== f && (dit({ ...p, nom: '' }) || h.liens.some(l => liste(l.entre).includes(p.id) && dit(l[p.id])))) avis.push(`Personnage « ${p.nom} » : un de ses textes dit le nom de « ${f.nom} », qui n'est pas sur la liste.`);
   }
   const sans = h.personnages.filter(p => !p.genre).length;
   if (sans && sans < h.personnages.length) avis.push('Certains personnages ont un « genre » et d\'autres non.');

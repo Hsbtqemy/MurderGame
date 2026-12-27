@@ -178,12 +178,12 @@
       "alex": { "impression": "Cette voix te fatigue.", "phrase": "Charlie demande sans cesse où va l'argent.", "scene": "Tu déchires la liste de Charlie. Tu dis que la caisse est vide. C'est vrai." } },
     { "entre": ["morgan", "lou"],
       "morgan": { "impression": "Tu as déjà lu cette voix.", "phrase": "Lou t'a écrit, sans signer.", "scene": "Lou te glisse une photo de l'avalanche, et te demande d'oublier son visage." },
-      "lou": { "impression": "Cette voix te fait peur.", "phrase": "Tu as fait venir Morgan ici, par une lettre anonyme.", "scene": "Tu donnes la photo à Morgan. Tu trembles." } },
+      "lou": { "impression": "Cette voix te fait peur.", "phrase": "Tu as fait venir quelqu'un ici, par une lettre anonyme.", "scene": "Tu donnes la photo, en cachette. Tu trembles." } },
     { "entre": ["morgan", "camille"],
       "morgan": { "impression": "Cette voix te cache quelque chose.", "phrase": "Tu as retrouvé l'ancienne licence de Camille.", "scene": "Tu montres un papier à Camille. Son visage change d'un coup." },
-      "camille": { "impression": "Tu voudrais que cette voix se taise.", "phrase": "Morgan a cherché ton nom dans les archives.", "scene": "Morgan te montre ta licence annulée. Tu proposes de l'argent." } },
+      "camille": { "impression": "Tu voudrais que cette voix se taise.", "phrase": "Quelqu'un a cherché ton nom dans les archives.", "scene": "Une main te tend ta licence annulée. Tu proposes de l'argent." } },
     { "entre": ["charlie", "morgan"],
-      "charlie": { "impression": "Cette voix n'est pas d'ici.", "phrase": "Tu caches Morgan dans la réserve depuis deux jours.", "scene": "Tu portes un bol à Morgan, dans la réserve. Vous parlez tout bas." },
+      "charlie": { "impression": "Cette voix n'est pas d'ici.", "phrase": "Tu caches quelqu'un dans la réserve depuis deux jours.", "scene": "Tu portes un bol chaud dans la réserve. Vous parlez tout bas." },
       "morgan": { "impression": "Cette voix te protège.", "phrase": "Charlie te cache dans la réserve.", "scene": "Charlie t'apporte un bol. Tu promets de partir après l'interview." } }
   ],
   "indices": [

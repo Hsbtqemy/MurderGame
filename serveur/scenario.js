@@ -5,7 +5,7 @@ import { verifierAmnesie } from './verifier-amnesie.js';
 import { ouvrir, pourServeur } from './sceau.js';
 
 const texte = v => typeof v === 'string' && v.trim() !== '';
-export const normaliser = v => String(v ?? '').trim().toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+export const normaliser = v => String(v ?? '').trim().toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/Œ/g, 'OE').replace(/Æ/g, 'AE');
 
 /* ---------- Vérités multiples ----------
    Une version ne change que ce qui se découvre en jouant. Tout ce qui est visible au lancement ou sur les cartes est commun,
@@ -26,6 +26,10 @@ export const verites = s => s.versions ? s.versions.map(v => resoudre(s, v)) : [
 
 /** Renvoie { erreurs, avis } : une erreur empêche de jouer, un avis signale un oubli probable. */
 export function verifier(s) {
+  // Une histoire mal formée au point de faire échouer la vérification est une histoire refusée, pas un serveur arrêté.
+  try { return examiner(s); } catch (e) { return { erreurs: [`Le fichier est mal formé : ${e.message}`], avis: [] }; }
+}
+function examiner(s) {
   if (!objet(s) || s.versions === undefined) return verifierVerite(s);
   const erreurs = [], avis = [], fin = () => ({ erreurs, avis });
   if (!Array.isArray(s.versions) || s.versions.length < 2 || !s.versions.every(objet)) return erreurs.push('« versions » doit être une liste d\'au moins deux versions.'), fin();

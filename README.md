@@ -15,7 +15,7 @@ npm run verifier -- scenarios/belvedere
 1. L'organisateur crée la partie, imprime les cartes et les cache.
 2. Les autres ouvrent le lien et entrent leur prénom.
 3. L'organisateur lance. Chacun découvre son personnage, attribué au hasard.
-4. Un retardataire peut rejoindre ensuite, tant qu'il reste un personnage libre.
+4. Un retardataire peut rejoindre ensuite, tant qu'il reste un personnage libre. En mode amnésie, indique avant de lancer combien de retardataires tu attends : leurs noms sont alors dans la liste des invités dès le début. Au-delà, ouvre une place depuis « Organiser », « Inviter un retardataire ». Un nom peut alors s'ajouter à la liste, et la table le verra.
 
 **Partie d'essai** : cette case, à la création, permet d'ajouter des joueurs fictifs et d'ouvrir leur téléphone dans un autre onglet. Pratique pour tester seul.
 
@@ -62,4 +62,7 @@ sudo certbot --nginx -d jeu.example.fr
 - **Clé du serveur** : `donnees/sceau.json` ouvre les histoires scellées. Ne la partage pas, et garde-la avec tes sauvegardes.
 - **Ajouter une histoire** : la copier dans `donnees/scenarios/`, puis `docker compose restart`. Une partie garde l'histoire telle qu'elle était à sa création.
 - **Sauvegarder** : `sudo tar czf jeu-$(date +%F).tar.gz donnees`. Tout l'état est dans ce dossier.
+- **Restaurer** : `docker compose down && sudo tar xzf jeu-DATE.tar.gz && docker compose up -d`, depuis le dossier du jeu.
+- **`CLE_ORGA`** : sans le signe `$`, que Docker interpréterait dans `.env`.
+- **Partie d'essai à plus de six onglets** : ajoute `http2` à la ligne `listen 443 ssl` que certbot a écrite, sinon le septième onglet ne charge pas.
 - **Organisateur sans téléphone** : ouvrir le lien de la partie et entrer `CLE_ORGA` comme code d'accès.

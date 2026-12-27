@@ -161,3 +161,8 @@ test('en urgence, l\'organisateur montre toutes les cartes puis donne la solutio
   jeu.agir(P, 'm0', { type: 'reveler', tout: true }, T); assert.equal(jeu.vue(P, 'm1', { t: T }).moi.indices.length, P.histoire.indices.length); assert.equal(jeu.vue(P, 'm1', { t: T }).fin, undefined);
   jeu.agir(P, 'm0', { type: 'denouement', force: true }, T); assert.ok(jeu.vue(P, 'm1', { t: T }).fin); assert.throws(() => jeu.agir(P, 'm1', { type: 'accuser', qui: P.membres[2].perso }, T), jeu.Refus);
 });
+
+test('un prénom ne peut pas en imiter un autre avec des caractères invisibles', () => {
+  const P = jeu.creer({ code: 'ABCDE', scenario: 'x', histoire: lancer(5).histoire, t: T }); jeu.rejoindre(P, { id: 'a', nom: 'Ana' }, T);
+  for (const nom of ['A\u200Bna', '\u202EAna', 'An\u0000a']) assert.throws(() => jeu.rejoindre(P, { id: 'b', nom }, T), jeu.Refus);
+});
