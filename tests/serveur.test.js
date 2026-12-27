@@ -1,0 +1,63 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { demarrer } from '../serveur/index.js';
+
+const donnees = fs.mkdtempSync(path.join(os.tmpdir(), 'jeu-'));
+const options = { port: 0, donnees, cleOrga: 'cle-de-test', dire: () => {} };
+
+class Telephone {
+  constructor(port) { this.base = `http://127.0.0.1:${port}`; this.cookie = ''; }
+  async appel(url, corps) {
+    const r = await fetch(this.base + url, { method: corps ? 'POST' : 'GET', headers: { cookie: this.cookie, ...(corps ? { 'content-type': 'application/json' } : {}) }, body: corps && JSON.stringify(corps) });
+    const c = r.headers.get('set-cookie'); if (c) this.cookie = c.split(';')[0];
+    return { code: r.status, texte: await r.text().then(t => { try { return JSON.parse(t); } catch { return t; } }) };
+  }
+}
+
+test('une partie passe par le réseau et survit à un redémarrage', async t => {
+  let s = await demarrer(options); t.after(() => s.arreter());
+  const orga = new Telephone(s.port);
+  assert.equal((await orga.appel('/api/parties', { scenario: 'belvedere', nom: 'Hugo' })).code, 403);
+  const { code } = (await orga.appel('/api/parties', { scenario: 'belvedere', nom: 'Hugo', cle: 'cle-de-test' })).texte;
+  const amis = await Promise.all(['Ana', 'Bob', 'Cléo', 'Dan'].map(async nom => { const p = new Telephone(s.port); assert.equal((await p.appel(`/api/parties/${code}/rejoindre`, { nom })).code, 201); return p; }));
+  assert.equal((await new Telephone(s.port).appel(`/api/parties/${code}/rejoindre`, { nom: 'ana' })).code, 409);
+  assert.equal((await new Telephone(s.port).appel(`/api/parties/${code}/etat`)).code, 401);
+  assert.equal((await amis[0].appel(`/api/parties/${code}/action`, { type: 'lancer' })).code, 409);
+  assert.equal((await orga.appel(`/api/parties/${code}/action`, { type: 'lancer' })).code, 200);
+  assert.equal((await amis[0].appel(`/p/${code}/cartes`)).code, 403);
+
+  // Le téléphone reçoit les changements des autres sans rien demander.
+  const flux = await fetch(`${amis[0].base}/api/parties/${code}/flux`, { headers: { cookie: amis[0].cookie } }), lecteur = flux.body.getReader();
+  let recu = ''; const attendre = async re => { while (!re.test(recu)) recu += Buffer.from((await lecteur.read()).value).toString(); };
+  await attendre(/"etape":"jeu"/);
+  await amis[1].appel(`/api/parties/${code}/action`, { type: 'indice', mot: 'verglas' });
+  await amis[1].appel(`/api/parties/${code}/action`, { type: 'partager', mot: 'VERGLAS' });
+  await attendre(/La montre arrêtée/);
+  await amis[0].appel(`/api/parties/${code}/action`, { type: 'carnet', carnet: { why: 'le regard' } });
+
+  // Un joueur réel ne peut jamais être ouvert par l'organisateur.
+  const { texte } = await orga.appel(`/api/parties/${code}/etat`), autre = texte.etat.orga.membres.find(m => m.nom === 'Ana');
+  assert.equal((await orga.appel(`/api/parties/${code}/etat?comme=${autre.id}`)).code, 403);
+
+  // Changement de téléphone : le nouveau marche, l'ancien ne marche plus.
+  const { acces } = (await orga.appel(`/api/parties/${code}/action`, { type: 'acces', id: autre.id })).texte;
+  const neuf = new Telephone(s.port);
+  assert.equal((await neuf.appel(`/api/parties/${code}/acces`, { cle: acces.cle })).code, 200);
+  assert.equal((await amis[0].appel(`/api/parties/${code}/etat`)).code, 401);
+
+  await s.arreter(); s = await demarrer(options); neuf.base = `http://127.0.0.1:${s.port}`;
+  const apres = (await neuf.appel(`/api/parties/${code}/etat`)).texte;
+  assert.equal(apres.carnet.why, 'le regard');
+  assert.ok(apres.etat.moi.indices.some(i => i.mot === 'VERGLAS'));
+});
+
+test('rien du scénario ni des parties n\'est servi en fichier', async t => {
+  const s = await demarrer(options); t.after(() => s.arreter());
+  const p = new Telephone(s.port);
+  for (const u of ['/scenarios/belvedere/scenario.json', '/images/belvedere/scenario', '/images/belvedere/..%2Fscenario.json', '/images/belvedere/constructor', '/../package.json', '/serveur/index.js']) assert.equal((await p.appel(u)).code, 404, u);
+  assert.equal((await p.appel('/images/belvedere/ada')).code, 200);
+  const l = JSON.stringify((await p.appel('/api/scenarios')).texte); assert.ok(!l.includes('Basile'));
+});

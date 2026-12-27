@@ -1,0 +1,58 @@
+# Murder party
+
+Une enquête jouée en vrai, chacun avec son téléphone. Le téléphone garde le personnage, les missions, les indices et le carnet de chaque joueur.
+
+Node 20 ou plus, aucune dépendance à installer.
+
+```sh
+npm start        # http://127.0.0.1:3000
+npm test
+npm run verifier -- scenarios/belvedere
+```
+
+## Jouer
+
+1. L'organisateur crée la partie, imprime les cartes et les cache.
+2. Les autres ouvrent le lien et entrent leur prénom.
+3. L'organisateur lance. Chacun découvre son personnage, attribué au hasard.
+4. Un retardataire peut rejoindre ensuite, tant qu'il reste un personnage libre.
+
+**Partie d'essai** : cette case, à la création, permet d'ajouter des joueurs fictifs et d'ouvrir leur téléphone dans un autre onglet. Pratique pour tester seul.
+
+## Écrire une histoire
+
+Voir [ECRIRE-UNE-HISTOIRE.md](ECRIRE-UNE-HISTOIRE.md).
+
+**Ce dépôt est public.** Une vraie histoire se place dans `donnees/scenarios/`, qui n'est pas versionné. Sinon, les joueurs peuvent lire la solution ici.
+
+## Ce que chaque téléphone reçoit
+
+Le serveur calcule une vue par joueur (`vue()` dans `serveur/partie.js`). Les secrets des autres, leurs mots et les indices non trouvés n'y sont jamais. Les tests le vérifient à plusieurs moments d'une partie. L'organisateur reçoit seulement les noms, l'état des joueurs et le nombre d'accusations.
+
+## Installer sur un serveur
+
+Il faut Docker, nginx et un nom de domaine qui pointe vers le serveur.
+
+```sh
+git clone https://github.com/Hsbtqemy/MurderGame.git && cd MurderGame
+cp .env.exemple .env && nano .env          # choisir CLE_ORGA
+sudo ss -tlnp | grep 8090                  # ne doit rien afficher, sinon changer PORT_LOCAL
+mkdir -p donnees/scenarios && sudo chown -R 1000:1000 donnees
+docker compose up -d --build
+curl http://127.0.0.1:8090/sante           # {"ok":true}
+```
+
+Puis nginx, après avoir mis le bon domaine (et le bon port) dans le fichier :
+
+```sh
+sudo cp deploiement/nginx.conf /etc/nginx/sites-available/jeu
+sudo nano /etc/nginx/sites-available/jeu
+sudo ln -s /etc/nginx/sites-available/jeu /etc/nginx/sites-enabled/jeu
+sudo nginx -t && sudo systemctl reload nginx
+sudo certbot --nginx -d jeu.example.fr
+```
+
+- **Mettre à jour** : `git pull && docker compose up -d --build`. Les parties en cours reprennent.
+- **Ajouter une histoire** : la copier dans `donnees/scenarios/`, puis `docker compose restart`. Une partie garde l'histoire telle qu'elle était à sa création.
+- **Sauvegarder** : `sudo tar czf jeu-$(date +%F).tar.gz donnees`. Tout l'état est dans ce dossier.
+- **Organisateur sans téléphone** : ouvrir le lien de la partie et entrer `CLE_ORGA` comme code d'accès.

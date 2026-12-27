@@ -1,0 +1,9 @@
+body{font:16px/1.5 system-ui,sans-serif;margin:24px;color:#2a0912;background:#f1f6f7}
+button{font:inherit;font-weight:600;padding:12px 20px;border:0;border-radius:10px;background:#2a0912;color:#fff}
+main{display:flex;flex-wrap:wrap;gap:8mm;margin-top:24px}
+section{width:80mm;height:80mm;border:1px solid #2a0912;display:grid;grid-template-rows:1fr 1fr;break-inside:avoid;background:#fff}
+section div{display:grid;place-items:center;font-size:20px}
+.mot{transform:rotate(180deg);font-weight:700;font-size:28px;letter-spacing:.08em}
+.mot{border-bottom:2px dashed #999}
+@media screen{.mot{color:transparent;background:repeating-linear-gradient(45deg,#ddd 0 6px,#eee 6px 12px);user-select:none}}
+@media print{header{display:none}body{margin:0;background:none}}

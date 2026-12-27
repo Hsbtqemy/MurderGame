@@ -1,0 +1,6 @@
+node_modules/
+donnees/
+.env
+# Le dépôt est public : seule l'histoire d'exemple est versionnée.
+scenarios/*
+!scenarios/belvedere/

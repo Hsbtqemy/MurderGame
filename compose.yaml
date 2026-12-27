@@ -1,0 +1,15 @@
+services:
+  jeu:
+    build: .
+    restart: unless-stopped
+    init: true
+    ports:
+      - "127.0.0.1:${PORT_LOCAL:-8090}:3000"
+    environment:
+      CLE_ORGA: ${CLE_ORGA:?Choisis une clé dans le fichier .env}
+    volumes:
+      - ./donnees:/donnees
+    mem_limit: 256m
+    read_only: true
+    security_opt:
+      - no-new-privileges:true

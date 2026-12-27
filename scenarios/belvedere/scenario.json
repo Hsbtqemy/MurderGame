@@ -1,0 +1,398 @@
+{
+  "titre": "La nuit du Belvédère",
+  "intro": "Réveillon à l'Hôtel du Belvédère, coupé du monde par la neige. Au matin, Armand Vauquelin, le propriétaire, est retrouvé mort dans le jardin d'hiver. Tout le monde a bu le punch. Personne ne se souvient de la nuit.",
+  "question": "Qui a tué Armand ?",
+  "consigne": "Trouve qui a tué Armand",
+  "depot": "Laissé à la réception",
+  "coupables": [
+    "basile"
+  ],
+  "missionCoupable": "Fais accuser quelqu'un d'autre que toi",
+  "personnages": [
+    {
+      "id": "basile",
+      "nom": "Basile Morand",
+      "metier": "Médecin de famille",
+      "indispensable": true,
+      "bio": "Tu soignes les Vauquelin depuis vingt ans. On te confie tout, et tu répètes peu.",
+      "jeu": "Calme, un peu condescendant. Tu réponds aux questions par des questions.",
+      "montrer": "Tu te sers de ta main gauche pour écrire, boire et saluer.",
+      "secret": "Il y a six ans, tu as signé un faux certificat médical pour Armand. Il gardait l'original.",
+      "nuit": "Trois verres de punch, les douze coups de minuit, puis plus rien jusqu'au matin.",
+      "relations": {
+        "solene": "Tu l'as vue grandir. Elle te fait confiance.",
+        "victor": "Il te doit de l'argent, une petite somme.",
+        "ada": "Tu es sûr de l'avoir déjà croisée, mais où ?",
+        "irene": "Elle t'a demandé des gouttes pour dormir la semaine dernière.",
+        "marius": "Il t'évite depuis hier."
+      },
+      "mot": "marmotte",
+      "cercle": "cle",
+      "motDePasse": "GLACE",
+      "missions": [
+        "Fais croire à quelqu'un que tu n'as pas bu de punch",
+        "Obtiens que quelqu'un te confie un secret"
+      ],
+      "souvenirs": [
+        {
+          "id": "b1",
+          "titre": "Le froid du carrelage",
+          "texte": "Tu marches dans le jardin d'hiver. Armand te parle d'un certificat. Il sourit. Tu ne sais plus ce que tu lui as répondu.",
+          "besoin": [
+            "VERGLAS"
+          ]
+        },
+        {
+          "id": "b2",
+          "titre": "C'était toi",
+          "texte": "Il a refusé de te rendre le certificat. Le métronome était dans ta main gauche. Tu as frappé une fois. Personne ne t'a vu, et tu es le seul à le savoir.",
+          "besoin": [
+            "VERGLAS",
+            "SONATE"
+          ],
+          "coupable": true
+        }
+      ],
+      "relais": {
+        "besoin": [
+          "SONATE"
+        ],
+        "texte": "Une signature au livre d'or, tracée de la main gauche."
+      }
+    },
+    {
+      "id": "ada",
+      "nom": "Ada Reuter",
+      "metier": "Pianiste du réveillon",
+      "indispensable": true,
+      "bio": "Engagée pour la soirée, arrivée par le dernier téléphérique. Personne ici ne te connaissait.",
+      "jeu": "Vive et moqueuse. Tu changes de sujet dès qu'on parle de ton passé.",
+      "montrer": "Tu te sers de ta main gauche pour écrire, boire et saluer.",
+      "secret": "Tu es journaliste. Tu enquêtes sur les comptes de l'hôtel.",
+      "nuit": "Tu te revois au piano à une heure. Ensuite, il te manque toute la nuit.",
+      "relations": {
+        "basile": "Son nom figure dans ton dossier, sans que tu saches pourquoi.",
+        "victor": "Il t'a payée d'avance, en liquide.",
+        "solene": "Elle a demandé trois fois la même valse.",
+        "irene": "La seule à t'avoir proposé à manger.",
+        "theo": "Il t'a reconnue. Il n'a rien dit, pour l'instant."
+      },
+      "mot": "parapluie",
+      "cercle": "valse",
+      "motDePasse": "BRAISE",
+      "missions": [
+        "Invente-toi une ville natale et fais-la répéter par quelqu'un",
+        "Ne laisse personne découvrir ton vrai métier"
+      ],
+      "souvenirs": [
+        {
+          "id": "a1",
+          "titre": "Du sang sur les touches",
+          "texte": "Tes mains sont rouges. Tu joues quand même. Le métronome n'est plus à sa place sur le piano. Qu'as-tu fait ?",
+          "besoin": [
+            "SONATE"
+          ]
+        },
+        {
+          "id": "a2",
+          "titre": "Le verre brisé",
+          "texte": "Ton verre de punch a éclaté entre tes doigts. Le sang était le tien. Tu n'as pas quitté le piano.",
+          "besoin": [
+            "SONATE",
+            "REGISTRE"
+          ]
+        }
+      ],
+      "relais": {
+        "besoin": [
+          "SONATE"
+        ],
+        "texte": "Une partition annotée de la main gauche, tachée de sang et de punch, avec un éclat de verre collé dessus."
+      }
+    },
+    {
+      "id": "solene",
+      "nom": "Solène Vauquelin",
+      "metier": "Nièce d'Armand",
+      "indispensable": true,
+      "bio": "Tu tiens la réception et tu hérites de l'hôtel. Tout le monde y a déjà pensé.",
+      "jeu": "Polie, tendue. Tu défends ton oncle, puis tu te contredis.",
+      "montrer": "Tu remets toujours les objets bien droits devant toi.",
+      "secret": "Armand voulait vendre l'hôtel sans te le dire. Tu l'as appris hier.",
+      "nuit": "Tu te revois claquer une porte. Laquelle, et à quelle heure ?",
+      "relations": {
+        "basile": "Il t'a soignée enfant.",
+        "victor": "Il voulait la vente. Tu lui en veux.",
+        "irene": "Elle est ici depuis plus longtemps que toi.",
+        "ada": "Tu n'as jamais signé son contrat.",
+        "marius": "Il connaît tes allées et venues."
+      },
+      "mot": "confiture",
+      "cercle": "cle",
+      "motDePasse": "GIVRE",
+      "missions": [
+        "Raconte un faux souvenir d'enfance, et qu'on y croie",
+        "Découvre qui savait pour la vente"
+      ],
+      "souvenirs": [
+        {
+          "id": "s1",
+          "titre": "La porte claquée",
+          "texte": "Une heure du matin. Tu cries sur ton oncle, puis tu montes. Il était vivant quand tu as claqué la porte.",
+          "besoin": [
+            "VERGLAS"
+          ]
+        },
+        {
+          "id": "s2",
+          "titre": "Les clés",
+          "texte": "C'est toi qui as distribué les chambres : Victor au 2, Basile au 4, Ada au 6, Irène sous les toits.",
+          "besoin": [
+            "REGISTRE"
+          ]
+        }
+      ],
+      "relais": {
+        "besoin": [
+          "REGISTRE"
+        ],
+        "texte": "Le plan des chambres : Victor au 2, Basile au 4, Ada au 6, Irène sous les toits."
+      }
+    },
+    {
+      "id": "victor",
+      "nom": "Victor Lanzac",
+      "metier": "Associé d'Armand",
+      "indispensable": true,
+      "bio": "Tu as mis ton argent dans l'hôtel. L'hôtel ne te l'a jamais rendu.",
+      "jeu": "Chaleureux et trop bavard. Tu promets beaucoup.",
+      "montrer": "Tu regardes l'heure sans arrêt.",
+      "secret": "Tu es ruiné. Seule la vente de l'hôtel pouvait te sauver.",
+      "nuit": "Tu te revois lever ton verre à la santé d'Armand. Puis un couloir, sans fin.",
+      "relations": {
+        "basile": "Tu lui dois un peu d'argent, tu espères qu'il oublie.",
+        "solene": "Elle ignore que la vente était presque signée.",
+        "ada": "Tu l'as engagée sur un coup de tête.",
+        "irene": "Elle t'a surpris à fouiller le bureau.",
+        "colette": "Elle t'a prédit une bonne année."
+      },
+      "mot": "trombone",
+      "cercle": "valse",
+      "motDePasse": "CENDRE",
+      "missions": [
+        "Promets la même chose à deux personnes différentes",
+        "Fais lever un verre à Armand par toute la table"
+      ],
+      "souvenirs": [
+        {
+          "id": "v1",
+          "titre": "La valse dans le couloir",
+          "texte": "L'horloge marque 2 h 40. En bas, quelqu'un joue du piano sans s'arrêter. C'était forcément Ada.",
+          "besoin": [
+            "VERGLAS"
+          ]
+        },
+        {
+          "id": "v2",
+          "titre": "La lettre",
+          "texte": "C'est toi qui l'as écrite, en novembre. Hier soir, Armand l'a relue avec toi et vous en avez ri.",
+          "besoin": [
+            "CORBEAU"
+          ]
+        }
+      ],
+      "relais": {
+        "besoin": [
+          "VERGLAS"
+        ],
+        "texte": "Un mot griffonné : « 2 h 40, je n'arrive pas à dormir. Ada joue toujours en bas, sans une pause. »"
+      }
+    },
+    {
+      "id": "irene",
+      "nom": "Irène Castel",
+      "metier": "Cheffe de cuisine",
+      "indispensable": true,
+      "bio": "Trente ans derrière les fourneaux du Belvédère. Rien ne sort de ta cuisine sans toi.",
+      "jeu": "Franche, bourrue. Tu protèges les plus jeunes.",
+      "montrer": "Tu essuies tes mains, même propres.",
+      "secret": "Armand comptait te renvoyer en janvier. Tu as lu la lettre.",
+      "nuit": "Tu te revois au-dessus du saladier de punch, une fiole à la main.",
+      "relations": {
+        "basile": "Il t'a donné des gouttes pour dormir.",
+        "solene": "Tu l'as presque élevée.",
+        "victor": "Tu l'as surpris dans le bureau d'Armand.",
+        "ada": "Elle mange comme quelqu'un qui n'a pas mangé.",
+        "theo": "Il vole du sucre, tu laisses faire."
+      },
+      "mot": "girafe",
+      "cercle": "valse",
+      "motDePasse": "FUMÉE",
+      "missions": [
+        "Accuse à voix basse quelqu'un que tu crois innocent",
+        "Découvre qui a fouillé le bureau d'Armand"
+      ],
+      "souvenirs": [
+        {
+          "id": "i1",
+          "titre": "Le mauvais verre",
+          "texte": "Tu voulais endormir Armand pour récupérer ta lettre. Tu as vidé la fiole dans le saladier, pas dans son verre. Si tout le monde a oublié, c'est à cause de toi.",
+          "besoin": [
+            "PAVOT"
+          ]
+        }
+      ],
+      "relais": {
+        "besoin": [
+          "PAVOT"
+        ],
+        "texte": "Un billet d'excuses : « Les gouttes étaient dans le punch. Je voulais qu'il dorme, pas qu'il meure. »"
+      }
+    },
+    {
+      "id": "marius",
+      "nom": "Marius Delorme",
+      "metier": "Portier de nuit",
+      "bio": "Tu vois passer tout le monde et tu notes tout.",
+      "jeu": "Discret, précis. Tu donnes des heures exactes, même fausses.",
+      "montrer": "Tu fais tinter tes clés.",
+      "secret": "Tu as dormi pendant ton service, et tu refuses de l'avouer.",
+      "nuit": "Tu te revois ouvrir le registre. Après, le noir.",
+      "relations": {
+        "solene": "Ta patronne, bientôt.",
+        "basile": "Son regard, hier, t'a mis mal à l'aise.",
+        "irene": "Elle te garde toujours une assiette."
+      },
+      "mot": "ficelle",
+      "cercle": "cle",
+      "motDePasse": "NEIGE",
+      "missions": [
+        "Donne une heure fausse à quelqu'un",
+        "Fais avouer un mensonge à un autre joueur"
+      ],
+      "souvenirs": [
+        {
+          "id": "m1",
+          "titre": "L'écriture tremblée",
+          "texte": "Tu as noté la demande à moitié endormi. Le numéro de chambre, lui, est sûr.",
+          "besoin": [
+            "REGISTRE"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "colette",
+      "nom": "Colette Brun",
+      "metier": "Voyante en vacances",
+      "bio": "Tu lis les cartes pour amuser, et parfois pour manger.",
+      "jeu": "Théâtrale. Tu annonces des malheurs avec le sourire.",
+      "montrer": "Tu prends la main des gens pour leur parler.",
+      "secret": "Tu avais prédit cette mort à voix haute. Par pur hasard.",
+      "nuit": "Tu te revois tirer la Lune et la Tour. Pour qui ?",
+      "relations": {
+        "victor": "Tu lui as promis la fortune.",
+        "ada": "Elle ne croit pas à tes cartes."
+      },
+      "mot": "casserole",
+      "cercle": "cle",
+      "motDePasse": "BRUME",
+      "missions": [
+        "Fais croire à quelqu'un que tu sais tout",
+        "Prédis l'avenir de deux joueurs"
+      ],
+      "souvenirs": [
+        {
+          "id": "c1",
+          "titre": "La Lune",
+          "texte": "C'est Armand qui a tiré les cartes. Il riait. Il ne craignait personne.",
+          "besoin": [
+            "CORBEAU"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "theo",
+      "nom": "Théo Garance",
+      "metier": "Guide de montagne",
+      "bio": "Bloqué par la tempête, tu devais redescendre à minuit.",
+      "jeu": "Direct, impatient. Tu veux sortir d'ici.",
+      "montrer": "Tu t'assieds toujours près de la porte.",
+      "secret": "Tu as reconnu Ada : tu as lu ses articles.",
+      "nuit": "Tu te revois dehors, dans la neige, sans manteau.",
+      "relations": {
+        "ada": "Tu connais son vrai métier.",
+        "irene": "Elle fait semblant de ne pas voir le sucre disparaître."
+      },
+      "mot": "pantoufle",
+      "cercle": "valse",
+      "motDePasse": "SUIE",
+      "missions": [
+        "Fais croire que quelqu'un a quitté l'hôtel cette nuit",
+        "Fais deviner le secret d'un autre sans le dire"
+      ],
+      "souvenirs": [
+        {
+          "id": "t1",
+          "titre": "Les traces",
+          "texte": "Tu as fait le tour de l'hôtel. Aucune trace dans la neige : personne n'est entré ni sorti.",
+          "besoin": [
+            "VERGLAS"
+          ]
+        }
+      ]
+    }
+  ],
+  "indices": [
+    {
+      "mot": "VERGLAS",
+      "titre": "La montre arrêtée",
+      "texte": "Au poignet d'Armand, une montre brisée dans la chute. Elle marque 2 h 40."
+    },
+    {
+      "mot": "PAVOT",
+      "titre": "La fiole vide",
+      "texte": "Sous l'évier de la cuisine, une fiole de somnifère. Vide. L'étiquette déconseille tout mélange avec l'alcool : pertes de mémoire."
+    },
+    {
+      "mot": "SONATE",
+      "titre": "Le métronome",
+      "texte": "Lourd, en bronze, caché sous une fougère. Des traces sur le socle : une main gauche l'a serré très fort."
+    },
+    {
+      "mot": "CORBEAU",
+      "titre": "La lettre de menace",
+      "texte": "« Tu ne finiras pas l'année, Armand. » Pas de signature. Le papier est à l'en-tête de Lanzac et associés."
+    },
+    {
+      "mot": "REGISTRE",
+      "titre": "Le registre de nuit",
+      "texte": "Dernière ligne : « 2 h 50, chambre 4. Demande du linge propre, tout de suite. »"
+    }
+  ],
+  "cercles": {
+    "cle": {
+      "titre": "Le cercle de la clé",
+      "signe": "Tourne une clé invisible entre deux doigts.",
+      "secret": "Vous avez tous prêté de l'argent à Armand, et aucun de vous ne l'a dit aux autres."
+    },
+    "valse": {
+      "titre": "Le cercle de la valse",
+      "signe": "Tape trois petits coups sur la table, le premier plus fort.",
+      "secret": "Vous saviez tous que l'hôtel allait fermer au printemps."
+    }
+  },
+  "questions": [
+    "À quelle heure Armand est-il mort ?",
+    "Avec quel objet ?",
+    "Pourquoi personne ne se souvient de rien ?",
+    "Qui était encore debout à cette heure-là ?",
+    "Quel indice est une fausse piste ?"
+  ],
+  "denouement": [
+    "Irène voulait endormir Armand. Elle a vidé ses gouttes dans le punch, et tout l'hôtel a perdu la mémoire.",
+    "À 2 h 40, Basile a réclamé son faux certificat. Armand a refusé. Basile a saisi le métronome de la main gauche.",
+    "Ada aussi est gauchère, et elle avait du sang sur les mains. Mais Victor l'entendait jouer à la même heure. Dix minutes plus tard, la chambre 4 demandait du linge propre : celle de Basile."
+  ]
+}

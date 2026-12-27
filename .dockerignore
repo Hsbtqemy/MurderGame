@@ -1,0 +1,5 @@
+.git
+donnees
+node_modules
+tests
+.env
