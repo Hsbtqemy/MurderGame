@@ -1,5 +1,6 @@
 // Interface d'un joueur. E = ce que le serveur nous envoie (jamais les secrets des autres), K = le carnet, qui n'appartient qu'à nous.
 import { amnesie } from './amnesie.js';
+import { qr } from './qr.js';
 const $ = q => document.querySelector(q);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const s = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`;
@@ -152,6 +153,13 @@ const WIZ = [
   () => `<h1>Ton allié</h1><p>Un seul à la fois. Vous partagez vos indices, et chacun peut trahir l'autre en secret.</p>`,
   () => `<h1>${esc(E.consigne)}</h1><p>Cherche les cartes cachées et entre leur mot. Certains indices te rendront la mémoire.</p>`];
 
+/* ---------- Inviter ---------- */
+/** Le lien ne porte que le code : il ne donne aucun droit et ne dit rien de l'histoire. */
+const lien = () => `${location.origin}/p/${E.code}`;
+const invitation = () => `<div class="row">${navigator.share ? '<button class="go" id="b-inviter">Envoyer le lien</button>' : ''}<button class="${navigator.share ? 'line' : 'go'}" id="b-copier">Copier le lien</button></div>`;
+const retardataire = () => E.ouvert ? '' : `<details id="d-inviter" class="inviter"><summary>Inviter un retardataire</summary><p class="code">${E.code}</p>${invitation()}${code()}</details>`;
+const code = () => { const q = qr(lien()); return q ? `<div class="scan">${q}<p>À scanner avec l'appareil photo</p></div>` : ''; };
+
 /* ---------- Écrans ---------- */
 const V = {
   charge: () => `<p class="soft" style="margin-top:40vh;text-align:center">Connexion…</p>`,
@@ -173,7 +181,7 @@ const V = {
     <h2>Tu as changé de téléphone ?</h2><form id="f-acces"><label for="i-acces">Code d'accès</label><div class="row"><input type="text" id="i-acces" autocomplete="off"><button class="ice">Reprendre</button></div></form>`,
   salle: () => {
     const n = E.salle.filter(m => m.joue).length;
-    return `<h1 style="margin:24px 0 8px">Salle d'attente</h1><p class="code">${E.code}</p><button class="ice" id="b-inviter" style="width:100%">Inviter</button><p class="stat" style="margin-top:20px">${s(n, 'joueur')}, de ${E.min} à ${E.max}</p>
+    return `<h1 style="margin:24px 0 8px">Salle d'attente</h1>${E.toi.orga ? '<p>Invite les autres avec le lien, le QR code ou ce code.</p>' : ''}<p class="code">${E.code}</p><div class="inviter">${invitation()}${E.toi.orga ? code() : `<details id="d-qr"><summary>QR code</summary>${code()}</details>`}</div><p class="soft">Sans le lien : ${esc(location.host)}, puis le code.</p><p class="stat" style="margin-top:20px">${s(n, 'joueur')}, de ${E.min} à ${E.max}</p>
     <ul>${E.salle.map(m => `<li class="lk"><i class="${m.enLigne ? 'on' : 'off'}"></i><span>${esc(m.nom)}${m.orga ? ' <span class="soft">organise</span>' : ''}${m.enLigne ? '' : ' <span class="soft">déconnecté</span>'}</span>${E.toi.orga && m.id !== E.toi.id ? `<button data-retirer="${m.id}">${confirmer('r' + m.id, 'Retirer', 'Confirmer')}</button>` : ''}</li>`).join('')}</ul>${erreur()}
     ${E.toi.orga ? `${E.essai && n < E.max ? '<button class="line" id="b-fictif" style="width:100%;margin-bottom:12px">Ajouter un joueur fictif</button>' : ''}${E.mode === 'amnesie' && n < E.max ? `<label for="i-attendus">Retardataires attendus</label><select id="i-attendus" data-garde style="margin-bottom:12px">${Array.from({ length: E.max - n + 1 }, (_, i) => `<option value="${i}">${i || 'Aucun'}</option>`).join('')}</select>` : ''}${E.mode === 'amnesie' ? '<label for="i-deroule">Déroulé</label><select id="i-deroule" data-garde style="margin-bottom:12px"><option value="continu">En continu</option><option value="scenes">En scènes, avec des entractes</option></select>' : ''}<button class="go" id="b-launch" ${n < E.min ? 'disabled' : ''}>Lancer la partie</button><p style="margin-top:12px"><a class="btn" href="/p/${E.code}/cartes" target="_blank">Cartes à imprimer</a></p>` : `<p class="soft">En attente du lancement</p>`}`;
   },
@@ -239,7 +247,7 @@ const V = {
   },
   orga: () => {
     const o = E.orga;
-    return `<h1 style="margin:24px 0 8px">Organisation</h1><p class="soft">Code ${E.code}</p><button class="ice" id="b-inviter" style="width:100%">Inviter un retardataire</button>
+    return `<h1 style="margin:24px 0 8px">Organisation</h1>${retardataire()}
     <h2>Les joueurs</h2>${o.membres.filter(m => m.perso || m.id !== E.toi.id).map(m => `<div class="pers">${m.perso ? face(m.perso) : '<span class="face"></span>'}<div><h3>${esc(m.nom)}</h3><p>${m.perso ? `${nom(m.perso)}. ` : ''}${m.etat}${m.accuse ? ', a accusé' : ''}${m.enLigne ? '' : ', déconnecté'}</p></div>
       ${m.id === E.toi.id ? '' : `<div class="full row">${m.perso ? `<button style="flex:1" data-abs="${m.id}">${m.pause ? 'De retour' : 'Absent'}</button>` : ''}${E.essai && m.enLigne && m.perso ? `<a class="btn" style="flex:1" href="/p/${E.code}?comme=${m.id}" target="_blank">Son téléphone</a>` : `<button class="line" style="flex:1" data-acces="${m.id}">Nouveau téléphone</button>`}</div>`}${cles[m.id] ? `<div class="full paper"><p>Code d'accès, valable 30 min</p><p class="big">${cles[m.id]}</p></div>` : ''}</div>`).join('')}
     <h2>Enveloppes à cacher</h2><p class="soft">Sans les ouvrir</p><ul>${o.enveloppes.map((on, i) => chk('env', i, `Enveloppe ${i + 1}`, on)).join('')}</ul><a class="btn" href="/p/${E.code}/cartes" target="_blank">Cartes à imprimer</a>
@@ -266,7 +274,7 @@ const urgence = () => {
 
 /* ---------- Carnet ---------- */
 const note = n => `<div class="note"><div class="row"><b>${esc(n.k)}</b><small>${heure(n.t)}</small></div><p>${esc(n.x)}</p>${n.who.length || n.q !== '' || n.c ? `<div class="refs">${n.who.filter(P).map(i => `<span>${face(i)}${prenom(i)}</span>`).join('')}${n.q !== '' ? `<span>${esc(E.questions[n.q])}</span>` : ''}${n.c && indice(n.c) ? `<span>${esc(indice(n.c).titre)}</span>` : ''}</div>` : ''}<div class="row"><button data-edit="${n.id}">Modifier</button><button data-del="${n.id}">${confirmer('n' + n.id, 'Effacer', 'Effacer pour de bon')}</button></div></div>`;
-const { V: VA, WIZ: WIZA, hypothese, annonce } = amnesie({ E: () => E, K: () => K, choix: () => pick, cles: () => cles, esc, s, nom, face, autres, avis, chk, erreur, journal, dossier: i => dossier(i), confirmer, hd, heure, fin: () => V.fin(), urgence: () => urgence(), P });
+const { V: VA, WIZ: WIZA, hypothese, annonce } = amnesie({ E: () => E, K: () => K, choix: () => pick, cles: () => cles, esc, s, nom, face, autres, avis, chk, erreur, journal, dossier: i => dossier(i), confirmer, hd, heure, retardataire, fin: () => V.fin(), urgence: () => urgence(), P });
 /** Au dénouement : le nom annoncé à la table, le nom adopté en secret, le vrai. */
 const identite = x => {
   const dits = E.tours.annonces.filter(a => a.id === x.id).map(a => a.nom ?? 'Hors liste').filter((n, i, l) => n !== l[i - 1]);
@@ -433,9 +441,12 @@ document.addEventListener('change', async e => {
   else if (t.id === 'i-nc') { K.draft.c = t.value; noterCarnet(); }
 });
 async function inviter() {
-  const url = `${location.origin}/p/${E.code}`;
-  if (navigator.share) { try { await navigator.share({ title: E.titre, url }); } catch {} return; }
-  try { await navigator.clipboard.writeText(url); msg = 'Lien copié'; } catch { msg = url; }
+  try { await navigator.share({ title: 'Une enquête t\'attend', text: `Entre ton prénom pour rejoindre la partie. Code : ${E.code}`, url: lien() }); }
+  catch (e) { if (e.name !== 'AbortError') await copier(); }
+}
+async function copier() {
+  const url = lien();
+  try { await navigator.clipboard.writeText(url); bulle('Lien copié'); } catch { bulle(url); }
 }
 document.addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b || (b.type === 'submit' && b.form)) return;
@@ -489,7 +500,7 @@ document.addEventListener('click', async e => {
   else switch (b.id) {
     case 'b-hide': cache = true; break; case 'o-close': cache = false; break;
     case 'b-orga': tab = 'orga'; haut = 1; break; case 'b-back': tab = 'moi'; haut = 1; break;
-    case 'b-creer': creer = true; break; case 'b-inviter': await inviter(); break;
+    case 'b-creer': creer = true; break; case 'b-inviter': await inviter(); break; case 'b-copier': await copier(); break;
     case 'b-fictif': await agir('fictif'); break; case 'b-installer': installer = true; break; case 'o-scene': K.scene = cleScene(); note = true; break;
     case 'b-tour': await agir('tour', { on: !E.tours.active }); break;
     case 'o-tour': K.tour = E.tours.n; note = true; break; case 'o-devoiler': K.tour = E.tours.n; note = true; tab = 'table'; haut = 1; break;

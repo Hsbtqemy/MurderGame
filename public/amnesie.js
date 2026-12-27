@@ -1,5 +1,5 @@
 // Écrans propres au mode amnésie. Tout ce qui est commun (carnet, indices, dénouement) reste dans app.js.
-export function amnesie({ E, K, choix, cles, esc, s, nom, face, autres, avis, chk, erreur, journal, dossier, confirmer, hd, heure, fin, urgence, P }) {
+export function amnesie({ E, K, choix, cles, esc, s, nom, face, autres, avis, chk, erreur, journal, dossier, confirmer, hd, heure, retardataire, fin, urgence, P }) {
   const HORS = 'Je ne suis pas sur la liste';
   const entracte = () => !!E().scene && !E().scene.active;
   // Pendant l'entracte, les attentes sont figées à leur valeur de réception.
@@ -134,7 +134,7 @@ export function amnesie({ E, K, choix, cles, esc, s, nom, face, autres, avis, ch
     },
     orga: () => {
       const e = E(), o = e.orga;
-      return `<h1 style="margin:24px 0 8px">Organisation</h1><p class="soft">Code ${e.code}</p><button class="ice" id="b-inviter" style="width:100%">Inviter un retardataire</button>${erreur()}
+      return `<h1 style="margin:24px 0 8px">Organisation</h1>${retardataire()}${erreur()}
       ${e.scene ? `<h2>${e.scene.active ? `Scène ${e.scene.n}` : 'Entracte'}</h2><p class="stat">Depuis ${heure(e.scene.depuis)}</p><button class="go" id="b-scene">${e.scene.active ? 'Terminer la scène' : `Lancer la scène ${e.scene.n + 1}`}</button>` : ''}
       ${e.tours.active ? `<h2>Se dévoiler, tour ${e.tours.n} sur 3</h2><button class="go" id="b-tour">Terminer le tour</button>` : o.tour ? `<h2>Se dévoiler, tour ${o.tour.n} sur 3</h2>${o.tour.possible ? '<p>Choisis un moment calme, avec toute la table.</p><button class="go" id="b-tour">Lancer le tour</button>' : `<p>Possible ${['à la moitié des cartes au dossier commun', 'aux trois quarts des cartes au dossier commun', 'quand toutes les cartes sont au dossier commun, ou dès la première accusation'][o.tour.n - 1]}.</p>`}` : ''}
       <h2>Les joueurs</h2>${o.membres.filter(m => m.joue || m.id !== e.toi.id).map(m => `<div class="pers">${P(m.id) ? face(m.id) : '<span class="face"></span>'}<div><h3>${esc(m.nom)}</h3><p>${m.etat}${m.accuse ? ', a accusé' : ''}${m.enLigne ? '' : ', déconnecté'}</p></div>
