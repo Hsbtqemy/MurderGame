@@ -1,11 +1,12 @@
 // Mode amnésie : personne ne sait qui il est. Mêmes principes que partie.js, et la même règle d'or :
 // vue() est la seule porte de sortie. Les autres y figurent sous leur prénom de joueur, jamais sous leur personnage.
 import { refuser, exiger, membre, noter, melanger, carnet } from './commun.js';
+import { randomInt } from 'node:crypto';
 import { normaliser } from './scenario.js';
 
-const MIN = 60_000, MOTS_DEPART = 3, ESSAIS = 3;
+const MIN = 60_000, MOTS_DEPART = 3, ESSAIS = 3, LETTRE = 140;
 /** Attentes imposées. Dans une partie d'essai, elles sont ramenées à 15 secondes. */
-export const delais = P => P.essai ? { saisie: 15_000, nom: 15_000, face: 15_000 } : { saisie: 5 * MIN, nom: 10 * MIN, face: 10 * MIN };
+export const delais = P => P.essai ? { saisie: 15_000, nom: 15_000, face: 15_000, lettre: 15_000 } : { saisie: 5 * MIN, nom: 10 * MIN, face: 10 * MIN, lettre: 10 * MIN };
 const attente = ms => ms > MIN ? `${Math.ceil(ms / MIN)} min` : `${Math.ceil(ms / 1000)} s`;
 
 /** « L'Étoiles » et « etoile » sont le même mot. */
@@ -24,10 +25,14 @@ const lien = (P, a, b) => P.histoire.liens.find(l => l.entre.includes(a) && l.en
 /** 3 : cœur. 2 : voisin. 1 : trompeur. 0 : pas un mot de ce souvenir. */
 const effet = (s, cle) => s.coeur.some(x => cleMot(x) === cle) ? 3 : s.voisins.some(x => cleMot(x) === cle) ? 2 : (s.trompeurs ?? []).some(x => cleMot(x.mot) === cle) ? 1 : 0;
 const net = i => i.crans >= 3;
+const estCorbeau = (P, m) => m.perso === P.corbeau;
+/** Les lettres reçues par ce joueur. Leur rang est propre à lui : un rang commun dirait combien d'autres en ont reçu. */
+const lettresDe = (P, m) => { const n = nomJuste(fiche(P, m.perso)); return n ? (P.lettres ?? []).filter(l => l.a === n) : []; };
 const missionsDe = (P, m) => {
   if (!m.nomTrouve) return [];
   const sait = souvenirs(P, m).some(s => s.coupable && m.lus.includes(s.id));
-  return [...fiche(P, m.perso).missions, ...(sait && P.histoire.missionCoupable ? [P.histoire.missionCoupable] : [])];
+  // Celles du corbeau avant celle du coupable : les missions sont cochées par rang, un rang ne doit jamais bouger.
+  return [...fiche(P, m.perso).missions, ...(estCorbeau(P, m) ? P.histoire.corbeau.missions : []), ...(sait && P.histoire.missionCoupable ? [P.histoire.missionCoupable] : [])];
 };
 /** Les noms de la liste : toujours deux de plus que de rôles, même si un intrus joue. */
 export function liste(P) {
@@ -105,7 +110,7 @@ function relayer(P, mots) {
 const reveiller = (P, m, perso) => Object.assign(m, { perso, decouvert: false, pause: false, pauseDepuis: 0, resume: null,
   trouves: [], recus: {}, missions: {}, lus: [], mots: [], file: [], nomTrouve: false, nomApres: 0, echecs: 0, saisieApres: 0,
   identite: Object.fromEntries(fiche(P, perso).identite.map(s => [s.id, { crans: 0, faux: null, entendus: [] }])),
-  impressions: [], face: null, refus: [], faces: {}, faceApres: 0, allies: {}, offres: [], accuse: null, accuseMort: null, pourquoi: '', carnet: null });
+  impressions: [], face: null, refus: [], faces: {}, faceApres: 0, allies: {}, offres: [], accuse: null, accuseMort: null, accuseCorbeau: null, lettreApres: 0, pourquoi: '', carnet: null });
 
 export function lancer(P, joueurs, roles, attendus, t) {
   const H = P.histoire;
@@ -116,6 +121,8 @@ export function lancer(P, joueurs, roles, attendus, t) {
   const tics = melanger(H.tics.keys()), objets = melanger(H.objets.keys());
   P.signes = Object.fromEntries(ordre.map((id, i) => [id, { tic: tics[i], objet: objets[i] }]));
   joueurs.forEach((m, i) => reveiller(P, m, roles[i]));
+  // Dans une partie d'essai, l'organisateur est le corbeau : il peut tout tester depuis son téléphone.
+  if (H.corbeau) { P.corbeau = ((P.essai && joueurs.find(m => m.orga)) || joueurs[randomInt(joueurs.length)]).perso; P.lettres = []; }
   const { mains } = distribuer(H, P.roles, roles);
   for (const main of mains) { const m = joueurs.find(m => m.perso === main.perso); m.mots = main.mots; m.file = main.file; }
 }
@@ -195,6 +202,18 @@ export const JOUEUR = {
     return r === 'lien' ? 'Une scène te revient.' : 'Rien ne vient.';
   },
   refuserFace(P, m, a) { const x = tenu(P, a.qui); if (x.face === m.id) { x.face = null; if (!x.refus.includes(m.id)) x.refus.push(m.id); } },
+  /** Le corbeau écrit à un nom. La réponse est la même pour un joueur, le mort ou un absent. */
+  corbeau(P, m, a, t) {
+    exiger(estCorbeau(P, m) && m.nomTrouve, 'Action inconnue.');
+    const nom = fiche(P, m.perso).nom, texte = String(a.texte ?? '').trim();
+    exiger(a.nom !== nom && liste(P).includes(a.nom), 'Choisis un nom.');
+    exiger(texte, 'Écris ton message.'); exiger(texte.length <= LETTRE, `${LETTRE} caractères au plus.`);
+    exiger(t >= m.lettreApres, `Prochain message dans ${attente(m.lettreApres - t)}.`);
+    exiger(P.lettres.at(-1)?.a !== a.nom, 'Pas deux fois de suite au même nom.');
+    P.lettres.push({ a: a.nom, texte, t, lu: false }); m.lettreApres = t + delais(P).lettre;
+    return 'Message parti.';
+  },
+  lettreLue(P, m, a) { const l = Number.isInteger(a.i) && lettresDe(P, m)[a.i]; if (l) l.lu = true; },
   annulerFace(P, m) { m.face = null; },
   indice(P, m, a) {
     const v = normaliser(a.mot); exiger(v, 'Écris le mot de la carte.');
@@ -236,8 +255,9 @@ export const JOUEUR = {
     exiger(x !== m, "Tu ne peux pas t'accuser.");
     exiger(!(P.ouvert && m.accuse), 'Le dénouement est ouvert, ton accusation ne change plus.');
     exiger(!a.mort || liste(P).includes(a.mort), 'Ce nom n\'est pas sur la liste.');
+    const c = a.corbeau && P.corbeau ? tenu(P, a.corbeau) : null; exiger(c !== m, "Tu ne peux pas t'accuser.");
     if (!m.accuse) noter(P, t, `${m.nom} a scellé son accusation.`, m.id);
-    m.accuse = x.id; m.accuseMort = a.mort || null; m.pourquoi = String(a.pourquoi ?? '').slice(0, 1000);
+    m.accuse = x.id; m.accuseMort = a.mort || null; m.accuseCorbeau = c?.id ?? null; m.pourquoi = String(a.pourquoi ?? '').slice(0, 1000);
   },
 };
 // L'autre souvenir doit au moins être trouble. Une fausse image compte aussi, sinon ce refus la trahirait.
@@ -253,11 +273,17 @@ export const ORGA = {
   },
 };
 
+const corbeauFin = (P, js) => {
+  const c = js.find(x => x.perso === P.corbeau); if (!c) return null;
+  const voix = js.filter(x => x !== c && x.accuseCorbeau === c.id).length, votants = js.filter(x => x !== c && x.accuse).length;
+  return { id: c.id, voix, votants, demasque: voix * 2 > votants, envoyees: P.lettres.length };
+};
+
 /* ---------- Ce que voit un joueur ---------- */
 export function completerVue(P, m, v, { t, enLigne }) {
   const H = P.histoire, js = table(P), T = x => texteDe(P, x), reste = d => Math.max(0, d - t);
   // Ordre d'arrivée des joueurs : l'ordre du scénario donnerait les identités.
-  v.depot = H.depot; v.questions = H.questions; v.reveil = H.reveil; v.liste = liste(P);
+  v.depot = H.depot; v.questions = H.questions; v.reveil = H.reveil; v.liste = liste(P); v.avecCorbeau = !!P.corbeau;
   v.table = js.map(x => ({ id: x.id, nom: x.nom, etat: etatJoueur(x), pause: x.pause }));
   v.journal = P.journal.slice(-12).map(({ t, x }) => ({ t, x }));
   if (m.orga) v.orga = {
@@ -278,18 +304,22 @@ export function completerVue(P, m, v, { t, enLigne }) {
       impressions: Object.fromEntries(m.impressions.map(id => [id, T(lien(P, c.id, tenu(P, id).perso)[c.id].impression)])),
       face: m.face, faceApres: reste(m.faceApres), demandes: js.filter(x => x.face === m.id).map(x => x.id), refus: m.refus,
       faces: Object.fromEntries(Object.entries(m.faces).map(([id, r]) => [id, r === 'lien' ? T(lien(P, c.id, tenu(P, id).perso)[c.id].scene) : null])),
-      missions: missionsDe(P, m).map((x, i) => ({ texte: T(x), fait: !!m.missions[i] })), score: score(P, m),
+      missions: missionsDe(P, m).map((x, i) => ({ texte: T(x), fait: !!m.missions[i], ...(estCorbeau(P, m) && H.corbeau.missions.includes(x) ? { corbeau: true } : {}) })),
+      lettres: lettresDe(P, m).map(l => ({ texte: l.texte, t: l.t, lu: l.lu })),
+      corbeau: !m.nomTrouve || !estCorbeau(P, m) ? null : { fiche: T(H.corbeau.fiche), phrases: H.corbeau.phrases, reste: reste(m.lettreApres), envoyees: P.lettres.map(l => ({ a: l.a, texte: l.texte, t: l.t })),
+        // L'ordre alphabétique et l'absence de trou : rien ne doit distinguer le mort ou un absent.
+        noms: v.liste.filter(n => n !== c.nom).map(nom => ({ nom, rumeur: T(H.corbeau.rumeurs[[...H.personnages, H.mort, ...H.absents].find(x => x.nom === nom).id]) })) }, score: score(P, m),
       allies: m.allies, offres: m.offres.filter(o => !m.allies[o]), envoyees: js.filter(x => x.offres.includes(m.id) && !m.allies[x.id]).map(x => x.id),
       indices: k.map(x => { const p = P.partages.find(p => p.mot === x), i = indice(P, x);
         return { mot: x, titre: T(i.titre), texte: T(i.texte), partage: !!p, par: p?.par ?? null, trouve: m.trouves.includes(x), recu: m.recus[x] ?? null }; }),
       relais: Object.fromEntries(js.filter(x => x !== m && x.pause && fiche(P, x.perso).relais).map(x => { const r = fiche(P, x.perso).relais; return [x.id, r.besoin.every(b => k.includes(b)) ? T(r.texte) : null]; })),
-      decouvert: m.decouvert, pause: m.pause, accuse: m.accuse, accuseMort: m.accuseMort, pourquoi: m.pourquoi,
+      decouvert: m.decouvert, pause: m.pause, accuse: m.accuse, accuseMort: m.accuseMort, accuseCorbeau: m.accuseCorbeau, pourquoi: m.pourquoi,
       resume: m.resume === null ? null : P.journal.slice(m.resume).filter(l => l.qui !== m.id).map(({ t, x }) => ({ t, x })),
     };
   }
   if (P.ouvert && (m.accuse || !m.perso)) {
     const voix = {}; js.forEach(x => { if (x.accuse) voix[x.accuse] = (voix[x.accuse] ?? 0) + 1; });
-    v.fin = { coupables: js.filter(x => H.coupables.includes(x.perso)).map(x => x.id), mort: H.mort.nom, texte: H.denouement.map(T), voix,
+    v.fin = { coupables: js.filter(x => H.coupables.includes(x.perso)).map(x => x.id), mort: H.mort.nom, corbeau: corbeauFin(P, js), texte: H.denouement.map(T), voix,
       identites: js.map(x => ({ id: x.id, nom: fiche(P, x.perso).nom })),
       total: js.filter(x => x.accuse).length, enAttente: js.filter(x => !x.accuse).length,
       scores: js.map(x => ({ id: x.id, n: score(P, x) })).sort((a, b) => b.n - a.n).slice(0, 3),

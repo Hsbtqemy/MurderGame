@@ -37,6 +37,17 @@ export function amnesie({ E, K, choix, cles, esc, s, nom, face, autres, avis, ch
     return `<button class="line full" data-face="${i.id}" ${n ? 'disabled' : ''}>${n ? `Face-à-face dans ${n} min` : p.refus.includes(i.id) ? 'Refusé. Redemander' : 'Face-à-face'}</button>`;
   };
 
+  const corbeau = m => {
+    const c = m.corbeau; if (!c) return '';
+    const n = attend(c.reste), dernier = c.envoyees.at(-1)?.a;
+    return `<h2>Tu es le corbeau</h2><p>${esc(c.fiche)}</p>
+    ${n ? `<div class="hole">Prochain message dans ${n} min</div>` : `<form id="f-corbeau" class="paper"><label for="i-cnom">À qui ?</label><select id="i-cnom" data-garde><option value="">Choisis un nom</option>${options(c.noms.map(x => x.nom).filter(x => x !== dernier))}</select>
+    <label for="i-ctexte" style="margin-top:12px">Ton message</label><textarea id="i-ctexte" rows="3" maxlength="140" data-garde></textarea><div class="chips" role="group" aria-label="Messages prêts">${c.phrases.map(x => `<button type="button" data-phrase="${esc(x)}">${esc(x)}</button>`).join('')}</div><button>Envoyer sans signer</button></form>`}
+    <ul>${m.missions.map((x, i) => x.corbeau ? chk('miss', i, x.texte, x.fait) : '').join('')}</ul>
+    <details><summary>Les rumeurs</summary>${c.noms.map(x => `<p><b>${esc(x.nom)}</b><br>${esc(x.rumeur)}</p>`).join('')}</details>
+    ${c.envoyees.length ? `<details><summary>Tes messages envoyés</summary>${c.envoyees.slice().reverse().map(x => `<p><b>${esc(x.a)}</b><br>${esc(x.texte)}</p>`).join('')}</details>` : ''}`;
+  };
+
   const V = {
     moi: () => {
       const m = E().moi, f = m.fiche;
@@ -45,7 +56,8 @@ export function amnesie({ E, K, choix, cles, esc, s, nom, face, autres, avis, ch
       <div class="paper"><h3>Ton tic</h3><p>${esc(m.tic)}</p><h3 style="margin-top:14px">Dans ta poche</h3><p>${esc(m.objet)}</p></div>
       ${f ? `<h2>Tes liens</h2>${f.liens.map(l => `<div class="pers seul"><h3>${esc(l.avec)}</h3><p>${esc(l.phrase)}</p></div>`).join('')}
       <h2>Cette nuit-là</h2>${m.souvenirs.map(x => `<div class="paper ice-p"><h3>${esc(x.titre)}</h3><p>${esc(x.texte)}</p></div>`).join('')}${m.manque ? '<div class="hole">Souvenir manquant. Cherche des indices.</div>' : ''}
-      ${hd('h2', 'ruse', 'Tes missions')}<ul>${m.missions.map((x, i) => chk('miss', i, x.texte, x.fait)).join('')}</ul>` : ''}
+      ${hd('h2', 'ruse', 'Tes missions')}<ul>${m.missions.map((x, i) => x.corbeau ? '' : chk('miss', i, x.texte, x.fait)).join('')}</ul>${corbeau(m)}` : ''}
+      ${m.lettres.length ? `${hd('h2', 'corbeau', 'Lettres anonymes')}${m.lettres.slice().reverse().map(l => `<div class="paper"><p>${esc(l.texte)}</p></div>`).join('')}` : ''}
       ${alliance(m)}<button class="line" id="w-again" style="width:100%;margin-top:24px">Revoir la présentation</button>`;
     },
     mis: () => {
@@ -74,6 +86,7 @@ export function amnesie({ E, K, choix, cles, esc, s, nom, face, autres, avis, ch
       return `<h1 style="margin:24px 0 8px">${esc(E().question)}</h1>${E().ouvert ? '<p class="stat">Accuse pour lire le dénouement</p>' : ''}
       <div class="pick" role="group" aria-label="Suspects">${autres().map(p => `<button data-acc="${p.id}" aria-pressed="${c === p.id}">${face(p.id)}${esc(p.nom)}</button>`).join('')}</div>${dossier(c)}
       <label for="i-mort">Qui est mort ?</label><select id="i-mort" data-garde style="margin-bottom:12px"><option value="">Je ne sais pas</option>${options(E().liste, m.accuseMort)}</select>
+      ${E().avecCorbeau ? `<label for="i-corbeau">Qui est le corbeau ?</label><select id="i-corbeau" data-garde style="margin-bottom:12px"><option value="">Je ne sais pas</option>${autres().map(p => `<option value="${p.id}" ${m.accuseCorbeau === p.id ? 'selected' : ''}>${esc(p.nom)}</option>`).join('')}</select>` : ''}
       <label for="i-why">Ce qui t'a convaincu</label><textarea id="i-why" rows="3">${esc(K().why)}</textarea>${erreur()}
       <button class="go" id="b-seal">${m.accuse ? 'Modifier mon accusation' : 'Sceller mon accusation'}</button>${m.accuse ? `<p style="margin-top:14px">Accusation scellée : <b>${nom(m.accuse)}</b></p>` : ''}`;
     },

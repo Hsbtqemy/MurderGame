@@ -18,6 +18,7 @@ function synthese(n) {
   const paires = new Map(); ids.forEach((_, i) => [1, n / 2].forEach(d => { const e = [i, (i + d) % n].sort((a, b) => a - b); paires.set(e.join(), e); }));
   const cote = (a, b) => ({ impression: `impression-${a}-${b}`, phrase: `phrase-${a}-${b}`, scene: `scene-${a}-${b}` });
   return { mode: 'amnesie', titre: 'Synthèse', intro: 'i', reveil: 'r', question: 'q', depot: 'd', questions: ['q1'], coupables: [ids[0]], denouement: ['fin-secrete'], missionCoupable: 'mission-coupable',
+    corbeau: { fiche: 'fiche-corbeau', missions: ['mission-corbeau'], phrases: ['phrase-corbeau'], rumeurs: Object.fromEntries([...ids, 'mort', 'abs1', 'abs2'].map(i => [i, `rumeur-${i}`])) },
     personnages: ids.map((id, i) => ({ id, nom: nom(i), ...(i < n - 2 ? { indispensable: true } : i === n - 1 ? { horsListe: true } : {}), image: `image-${id}`, bio: `bio-${id}`, secret: `secret-${id}`, missions: [`mission-${id}`],
       identite: [0, 1].map(k => ({ id: `${id}-${k}`, theme: 'theme', sensation: `sensation-${id}-${k}`, crans: [1, 2, 3].map(c => `cran-${id}-${k}-${c}`), coeur: [`coeur${L(i)}${L(k)}`], voisins: [0, 1, 2].map(v => `autour${L((i * 2 + k + v * 3) % (2 * n))}`), trompeurs: [{ mot: `faux${L(i)}${L(k)}`, image: `leurre-${id}-${k}` }] })),
       souvenirs: [{ id: `s-${id}`, titre: 't', texte: `enquete-${id}`, besoin: ['CARTE'], ...(i ? {} : { coupable: true }) }] })),
@@ -54,6 +55,7 @@ function etanche(P, t = T) {
       if (!moi || !m.nomTrouve || !autre) non.push(l[id].phrase);
       if (!moi || m.faces[autre?.id] !== 'lien') non.push(l[id].scene);
     }
+    const K = P.histoire.corbeau; if (K && !(m.perso === P.corbeau && m.nomTrouve)) non.push(K.fiche, ...K.missions, ...K.phrases, ...Object.values(K.rumeurs), '"rumeur"', '"envoyees":[{');
     non.push(...P.histoire.denouement, ...P.histoire.indices.filter(i => !k.has(i.mot)).map(i => i.texte));
     const dedans = x => s.includes(x.startsWith('"') ? x : `"${JSON.stringify(x).slice(1, -1)}"`);
     for (const x of non) assert.ok(!dedans(x), `${m.nom} reçoit : ${x}`);
@@ -204,5 +206,29 @@ test('avec des places réservées, tout le monde peut encore retrouver son nom',
   for (const [h, n, plus] of [[H[0], 5, 1], [H[1], 4, 2], [synthese(10), 9, 1], [synthese(12), 10, 2]]) for (let essai = 0; essai < 20; essai++) {
     const P = lancer(h, n, plus); for (let i = n; i < n + plus; i++) jeu.rejoindre(P, { id: `m${i}`, nom: `Joueur ${i}`, orga: false }, T);
     toutDire(P); for (const m of P.membres) assert.ok(Object.values(m.identite).every(i => i.crans === 3), `${m.perso} ${JSON.stringify(m.identite)}`);
+  }
+});
+
+test('le corbeau écrit à un nom sans rien apprendre, et personne ne sait qui écrit', () => {
+  const s = synthese(10); delete s.corbeau.rumeurs.mort; assert.ok(verifier(s).erreurs.length);
+  for (const h of [synthese(10), H[0]]) {
+    const n = h.personnages.length, P = lancer(h, n), c = P.membres.find(m => m.perso === P.corbeau), ecrire = (nom, texte, t = T) => fait(P, c, { type: 'corbeau', nom, texte }, t);
+    refuse(() => ecrire(h.mort.nom, 'x')); assert.equal(vue(P, c).moi.corbeau, null); etanche(P);
+    toutDire(P); fait(P, c, { type: 'nommer', nom: leNom(P, c) }); etanche(P);
+    const v = vue(P, c).moi.corbeau; assert.ok(v.noms.every(x => x.rumeur)); assert.equal(v.noms.length, liste(P).filter(x => x !== leNom(P, c)).length);
+    assert.ok(vue(P, c).moi.missions.some(x => x.corbeau));
+    const cible = P.membres.find(m => m !== c && leNom(P, m)), avant = P.membres.map(m => JSON.stringify(vue(P, m)));
+    const r1 = ecrire(leNom(P, cible), 'je te vois');
+    // Seuls le corbeau et sa cible voient une différence, et la cible n'apprend ni l'auteur ni le nom visé.
+    P.membres.forEach((m, i) => { if (m !== c && m !== cible) assert.equal(JSON.stringify(vue(P, m)), avant[i]); });
+    assert.deepEqual(vue(P, cible).moi.lettres, [{ texte: 'je te vois', t: T, lu: false }]);
+    fait(P, cible, { type: 'lettreLue', i: 0 }); assert.equal(vue(P, cible).moi.lettres[0].lu, true); etanche(P);
+    refuse(() => ecrire(h.mort.nom, 'x'), /10 min/); const T2 = T + 600_000;
+    refuse(() => ecrire(leNom(P, cible), 'encore', T2), /deux fois/); refuse(() => ecrire(leNom(P, c), 'x', T2)); refuse(() => ecrire(h.mort.nom, 'x'.repeat(141), T2));
+    assert.equal(ecrire(h.mort.nom, 'x', T2), r1); assert.equal(ecrire(h.absents[0].nom, 'x', T2 + 600_000), r1);
+    refuse(() => fait(P, cible, { type: 'corbeau', nom: h.mort.nom, texte: 'x' }, T2), /inconnue/);
+    assert.ok(P.journal.every(l => !/corbeau|lettre/i.test(l.x)));
+    for (const m of P.membres) fait(P, m, { type: 'accuser', qui: P.membres.find(x => x !== m).id, corbeau: m === c ? cible.id : c.id });
+    fait(P, P.membres[0], { type: 'denouement' }); assert.deepEqual(vue(P, cible).fin.corbeau, { id: c.id, voix: n - 1, votants: n - 1, demasque: true, envoyees: 3 });
   }
 });

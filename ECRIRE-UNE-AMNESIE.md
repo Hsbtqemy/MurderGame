@@ -98,6 +98,24 @@ L'app les tire au sort. Dans tous les textes, `{tic:camille}` et `{objet:camille
 - `scene` est la moitié reçue lors du face-à-face.
 - Un lien avec un personnage non joué est ignoré.
 
+## Le corbeau
+
+Facultatif. Un joueur tiré au sort, coupable compris, apprend qu'il est le corbeau en retrouvant son nom. Il envoie des messages anonymes à un nom de la liste, un toutes les 10 minutes.
+
+```json
+"corbeau": {
+  "fiche": "Les lettres anonymes, c'est toi. …",
+  "missions": ["Obtiens qu'une personne fasse ce que ton message exige."],
+  "phrases": ["Je sais ce que tu as fait."],
+  "rumeurs": { "camille": "On dit que…", "dominique": "On dit que…", "alix": "On dit que…" }
+}
+```
+
+- `phrases` : des messages prêts à envoyer, 140 caractères au plus.
+- `rumeurs` : une par nom de la liste, **le mort et tous les absents compris**. Écris-les toutes sur le même ton, au présent, sans rien qui dise qui est mort ou absent, ni qui a tué.
+- Un personnage hors liste ne reçoit jamais de lettre et n'a pas besoin de rumeur.
+- Dans une partie d'essai, l'organisateur est toujours le corbeau s'il joue.
+
 ## Ce qui ne change jamais d'une vérité à l'autre
 
 Avec `versions`, seuls changent `coupables`, `denouement`, le texte des `indices`, et pour un personnage ses `souvenirs` et son `relais`. Tout le reste est commun, dont le mort, les noms, l'identité et les liens.
