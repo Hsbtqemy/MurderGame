@@ -8,7 +8,7 @@ const COMME = new URLSearchParams(location.search).get('comme');
 /* ---------- État local ---------- */
 let E = null, K = null, accueil = null, infos = null, ecran = CODE ? 'charge' : 'accueil';
 let tab = 'moi', sub = 'ind', view = 'gens', from = null, to = null, open1 = null, comp = false, help = null, pick = null;
-let wiz = null, cache = false, msg = '', sur = null, horsLigne = false, finMot = 0, cles = {}, creer = false;
+let wiz = null, decouverte = false, cache = false, msg = '', sur = null, horsLigne = false, finMot = 0, cles = {}, creer = false;
 
 const KINDS = ['Entendu', 'Vu', 'Doute', 'Preuve'], TAGS = ['A menti', 'A un mobile', 'A un alibi', 'Cache quelque chose', 'Se contredit', 'Coopère'];
 const LINKS = { protege: ['protège', '#a8d5e2'], veut: ['en veut à', '#ff7657'], ment: ['ment à', '#ffd9a8'], allie: ['est de mèche avec', '#f1f6f7'] };
@@ -36,7 +36,10 @@ function recevoir(v) {
   if (E?.etape === 'salle' && v.etape === 'jeu') { tab = v.moi ? 'moi' : 'orga'; scrollTo(0, 0); }
   E = v; ecran = v.etape;
   if (!v.moi && v.etape === 'jeu') tab = 'orga';
-  if (v.moi && !v.moi.decouvert && wiz === null) wiz = 0;
+  if (v.moi && !v.moi.decouvert) {
+    // Une mise à jour peut arriver avant que le serveur sache qu'on a fini : on ne relance pas la découverte, on le lui redit.
+    if (decouverte) { v.moi.decouvert = true; setTimeout(() => agir('decouvert'), 500); } else if (wiz === null) wiz = 0;
+  }
   clearTimeout(finMot);
   if (v.moi?.mot.etat === 'encours') { v.moi.mot.fin = Date.now() + v.moi.mot.reste; finMot = setTimeout(charger, v.moi.mot.reste + 500); }
   return true;
@@ -63,7 +66,7 @@ async function charger() {
   }
 }
 async function perdu() {
-  source?.close(); source = null; E = null; K = null; wiz = null;
+  source?.close(); source = null; E = null; K = null; wiz = null; decouverte = false;
   try { infos = await requete(adresse('')); ecran = 'rejoindre'; } catch (e) { if (e.code === 404) ecran = 'absente'; else msg = e.message; }
   draw(1);
 }
@@ -415,7 +418,7 @@ document.addEventListener('click', async e => {
     default: return;
   }
   // La découverte est finie dès qu'on la termine ou qu'on la passe.
-  if (['w-next', 'w-skip'].includes(b.id) && wiz === null && E.moi && !E.moi.decouvert) { E.moi.decouvert = true; draw(haut); await agir('decouvert'); }
+  if (['w-next', 'w-skip'].includes(b.id) && wiz === null && E.moi && !E.moi.decouvert) { decouverte = E.moi.decouvert = true; draw(haut); await agir('decouvert'); }
   if (note) noterCarnet();
   draw(haut); msg = '';
 });
