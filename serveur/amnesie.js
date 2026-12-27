@@ -272,9 +272,10 @@ export const JOUEUR = {
   montrer(P, m, a) {
     const x = tenu(P, a.qui), p = poche(m); exiger(x !== m, 'Choisis quelqu\'un d\'autre.');
     exiger(a.i === -1 || (Number.isInteger(a.i) && p.objets[a.i]), 'Tu n\'as pas cet objet.');
-    const objet = a.i === -1 ? P.histoire.objets[P.signes[m.perso].objet].toi : contenu(P, p.objets[a.i]).objet, l = poche(x).montres;
-    if (!l.some(y => y.de === m.id && y.objet === objet)) l.push({ de: m.id, objet, lu: false });
-    return `Montré à ${x.nom}.`;
+    const o = a.i === -1 ? { objet: P.histoire.objets[P.signes[m.perso].objet].toi } : contenu(P, p.objets[a.i]), l = poche(x).montres;
+    // Le propriétaire reconnaît son objet en privé. Celui qui montre lit toujours la même réponse.
+    if (!l.some(y => y.de === m.id && y.i === a.i)) l.push({ de: m.id, i: a.i, objet: o.objet, texte: o.proprietaire?.id === x.perso ? o.proprietaire.texte : null, lu: false });
+    return 'Objet montré.';
   },
   objetLu(P, m, a) { const p = poche(m), o = Number.isInteger(a.i) && (a.montre ? p.montres : p.objets)[a.i]; if (o) o.lu = true; },
   annulerFace(P, m) { m.face = null; },
@@ -371,7 +372,7 @@ export function completerVue(P, m, v, { t, enLigne }) {
       missions: missionsDe(P, m).map((x, i) => ({ texte: T(x), fait: !!m.missions[i], ...(estCorbeau(P, m) && H.corbeau.missions.includes(x) ? { corbeau: true } : {}) })),
       // Le doute vient avec le nom, la vérité avec les cartes. Rien ne dit d'avance quels objets en ont une.
       poche: p.objets.map(o => { const x = contenu(P, o); return { objet: T(x.objet), idee: T(x.idee), doute: m.nomTrouve ? T(x.doute ?? DOUTE) : null, verite: m.nomTrouve && x.verite?.besoin.every(b => k.includes(b)) ? T(x.verite.texte) : null, lu: o.lu }; }),
-      montres: p.montres.map(o => ({ de: o.de, objet: T(o.objet), lu: o.lu })),
+      montres: p.montres.map(o => ({ de: o.de, objet: T(o.objet), texte: o.texte ? T(o.texte) : null, lu: o.lu })),
       sabotage: !sait ? null : { reste: reste(m.lettreApres), derniere: m.derniereCible, stades: Object.fromEntries(Object.entries(STADES).map(([k, x]) => [k, stade >= x])),
         images: H.sabotage.images.map((x, n) => ({ n, texte: T(x) })).filter(x => !P.coups.some(c => c.type === 'image' && c.n === x.n)),
         objets: H.sabotage.objets.map((x, n) => ({ n, texte: T(x.objet) })).filter(x => !P.coups.some(c => c.type === 'objet' && c.n === x.n)),

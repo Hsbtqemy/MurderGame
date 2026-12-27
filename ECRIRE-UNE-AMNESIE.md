@@ -114,6 +114,7 @@ Facultatif. Un souvenir d'identité peut cacher un objet, trouvé au premier mot
 - `idee` se lit dès la découverte et accuse plutôt le joueur.
 - `doute` s'ajoute quand il retrouve son nom. Sans lui : « Rien dans ta vie n'explique cet objet. Rien ne t'innocente non plus. »
 - `verite` est facultative : il faut son nom et les cartes de `besoin`. Elle est commune à toutes les vérités tirées, donc elle n'innocente ni n'accuse personne.
+- `"proprietaire": { "id": "sacha", "texte": "C'est ton médiator…" }` est facultatif : l'objet appartient à quelqu'un d'autre. Si on le montre à ce joueur, il lit `texte` en privé, même s'il ignore encore son nom. Celui qui montre lit toujours « Objet montré. » Mets une marque dans le nom de l'objet, comme une initiale.
 - Plusieurs personnages peuvent avoir le même objet.
 
 ## Les coups du coupable

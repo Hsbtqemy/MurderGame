@@ -58,7 +58,7 @@
           "crans": ["Quelque chose craque sous toi.", "Tu avances sans respirer.", "Chaque hiver, tu traverses le lac gelé avec ton sac de courrier."],
           "coeur": ["lac"], "voisins": ["glace", "barque", "silence"] },
         { "id": "lou-lettre",
-          "trouvaille": { "objet": "Une enveloppe vide, sans adresse.", "idee": "Tu allais faire chanter quelqu'un." }, "theme": "courrier", "sensation": "Un bruit de papier, tout près.",
+          "trouvaille": { "objet": "Un médiator gravé S. V.", "idee": "Tu l'as pris à quelqu'un cette nuit.", "proprietaire": { "id": "sacha", "texte": "C'est ton médiator. Il ne quitte jamais ta guitare. Comment est-il arrivé là ?" } }, "theme": "courrier", "sensation": "Un bruit de papier, tout près.",
           "crans": ["Quelqu'un attend, la main tendue.", "Tu lis un nom qui n'est pas le tien.", "Tu triais des enveloppes. Sur ta sacoche : « L. Ferrand, courrier »."],
           "coeur": ["enveloppe"], "voisins": ["timbre", "encre", "signature"],
           "trompeurs": [{ "mot": "billet", "image": "Une liasse d'argent que tu comptes très vite." }] }
@@ -94,7 +94,7 @@
       "autresLiens": [{ "avec": "dominique", "phrase": "Dominique voulait fermer ta cuisine." }],
       "identite": [
         { "id": "charlie-soupe",
-          "trouvaille": { "objet": "Un couteau pliant, lame propre.", "idee": "Tu as peur de quelqu'un ici." }, "theme": "cuisine", "sensation": "Une chaleur sur ton visage.",
+          "trouvaille": { "objet": "Un couteau pliant, lame propre.", "idee": "Tu as peur de quelqu'un ici.", "proprietaire": { "id": "camille", "texte": "C'est ton couteau. Tu l'as cherché toute la soirée." } }, "theme": "cuisine", "sensation": "Une chaleur sur ton visage.",
           "crans": ["Quelque chose bout.", "Tu goûtes, puis tu remues encore.", "Tu servais ta soupe à tout le refuge. Quelqu'un a crié : « Merci Charlie ! »"],
           "coeur": ["soupe"], "voisins": ["sel", "fumée", "marmite"] },
         { "id": "charlie-cave",

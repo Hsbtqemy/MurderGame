@@ -89,6 +89,10 @@ export function verifierAmnesie(h) {
     if (!objet(x)) continue;
     if (x.doute !== undefined && !texte(x.doute)) erreurs.push(`Personnage « ${p.nom} », trouvaille : « doute » est vide.`);
     if (x.verite !== undefined) { exige(x.verite, ['texte'], `Personnage « ${p.nom} », vérité de la trouvaille`); besoins(x.verite?.besoin, `Personnage « ${p.nom} », vérité de la trouvaille`); }
+    if (x.proprietaire !== undefined) {
+      exige(x.proprietaire, ['id', 'texte'], `Personnage « ${p.nom} », propriétaire de la trouvaille`);
+      if (!ids.has(x.proprietaire?.id) || x.proprietaire.id === p.id) erreurs.push(`Personnage « ${p.nom} », trouvaille : le propriétaire doit être quelqu'un d'autre de l'histoire.`);
+    }
     if (x.explication !== undefined) erreurs.push(`Personnage « ${p.nom} », trouvaille : « explication » n'existe plus. Écris « doute » et « verite ».`);
   }
   if (h.sabotage !== undefined) {

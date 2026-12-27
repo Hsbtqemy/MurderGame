@@ -52,7 +52,7 @@ export function amnesie({ E, K, choix, cles, esc, s, nom, face, autres, avis, ch
   const poches = m => `${hd('h2', 'poche', 'Dans tes poches')}
     ${[{ objet: m.objet, i: -1 }, ...m.poche.map((x, i) => ({ ...x, i }))].map(x => `<div class="paper"><h3>${esc(x.objet)}</h3>${x.idee ? `<p>${esc(x.idee)}</p>` : ''}${x.doute ? `<p>${esc(x.doute)}</p>` : ''}${x.verite ? `<p><b>${esc(x.verite)}</b></p>` : ''}
       <div class="row"><select id="i-montre-${x.i}" data-garde aria-label="Montrer à" style="flex:1 1 130px;width:auto"><option value="">Montrer à…</option>${personnes()}</select><button class="line" data-montrer="${x.i}">Montrer</button></div></div>`).join('')}
-    ${m.montres.length ? `<h3 style="margin:20px 0 8px">On t'a montré</h3>${m.montres.map(x => `<p><b>${nom(x.de)}</b> : ${esc(x.objet)}</p>`).join('')}` : ''}`;
+    ${m.montres.length ? `<h3 style="margin:20px 0 8px">On t'a montré</h3>${m.montres.map(x => `<p><b>${nom(x.de)}</b> : ${esc(x.objet)}${x.texte ? `<br>${esc(x.texte)}` : ''}</p>`).join('')}` : ''}`;
   const sabotage = m => {
     const c = m.sabotage; if (!c) return '';
     const n = attend(c.reste), cibles = autres().filter(p => p.id !== c.derniere).map(p => `<option value="${p.id}">${esc(p.nom)}</option>`).join('');
