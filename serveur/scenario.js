@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { verifierAmnesie } from './verifier-amnesie.js';
-import { ouvrir } from './sceau.js';
+import { ouvrir, pourServeur } from './sceau.js';
 
 const texte = v => typeof v === 'string' && v.trim() !== '';
 export const normaliser = v => String(v ?? '').trim().toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -139,8 +139,9 @@ function verifierVerite(s) {
 const IMAGE = ['svg', 'webp', 'png', 'jpg'];
 const image = (dossier, nom) => IMAGE.map(e => `${nom}.${e}`).find(f => fs.existsSync(path.join(dossier, f))) ?? null;
 
-/** Charge tous les scénarios valides des dossiers donnés. Un scénario fautif est ignoré, avec ses erreurs. */
-export function chargerScenarios(racines, dire = console.warn, privee = null) {
+/** Charge tous les scénarios valides des dossiers donnés. Un scénario fautif est ignoré, avec ses erreurs.
+    fermees reçoit le nom et la raison de chaque histoire scellée du premier dossier, celui du jeu, qui ne s'ouvre pas. */
+export function chargerScenarios(racines, dire = console.warn, privee = null, fermees = []) {
   const tous = new Map();
   for (const racine of racines) {
     if (!fs.existsSync(racine)) continue;
@@ -157,8 +158,16 @@ export function chargerScenarios(racines, dire = console.warn, privee = null) {
     }
     if (privee) for (const f of fs.readdirSync(racine).sort()) if (f.endsWith('.scelle')) {
       // Rien d'une histoire scellée ne doit passer dans les journaux, même en cas d'erreur.
-      try { const s = lireScelle(fs.readFileSync(path.join(racine, f), 'utf8'), privee); tous.set(s.id, s); }
-      catch { dire(`Histoire scellée « ${f} » ignorée : elle est illisible ou contient des erreurs.`); }
+      let contenu = '';
+      try {
+        contenu = fs.readFileSync(path.join(racine, f), 'utf8'); const s = lireScelle(contenu, privee);
+        // Livrée avec le jeu et installée à la main : la plus récente reste, celle du jeu à date égale.
+        if (!(tous.get(s.id)?.date >= s.date)) tous.set(s.id, s);
+      } catch {
+        const cle = !pourServeur(contenu, privee);
+        dire(`Histoire scellée « ${f} » ignorée : ${cle ? 'elle est scellée pour une autre clé que celle de ce serveur (voir /sceau)' : 'elle est illisible ou contient des erreurs'}.`);
+        if (racine === racines[0]) fermees.push({ nom: f.slice(0, -7), cle });
+      }
     }
   }
   return tous;
@@ -166,10 +175,10 @@ export function chargerScenarios(racines, dire = console.warn, privee = null) {
 
 /** Ouvre et vérifie une histoire scellée. L'erreur ne dit jamais ce qu'il y a dedans. */
 export function lireScelle(contenu, privee) {
-  let histoire;
-  try { histoire = JSON.parse(ouvrir(contenu, privee)); } catch { throw new Error('Ce fichier ne s\'ouvre pas. Il est abîmé, ou scellé pour un autre serveur.'); }
+  let histoire, date;
+  try { histoire = JSON.parse(ouvrir(contenu, privee)); date = Number(JSON.parse(contenu).date) || 0; } catch { throw new Error('Ce fichier ne s\'ouvre pas. Il est abîmé, ou scellé pour un autre serveur.'); }
   const n = verifier(histoire).erreurs.length;
   if (n) throw new Error(`Cette histoire contient ${n} erreur${n > 1 ? 's' : ''}. Renvoie-la à la personne qui l'a écrite.`);
   const id = `s-${normaliser(histoire.titre).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'histoire'}`;
-  return { id, dossier: null, histoire, couverture: null, portraits: {} };
+  return { id, date, dossier: null, histoire, couverture: null, portraits: {} };
 }

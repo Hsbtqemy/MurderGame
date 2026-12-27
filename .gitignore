@@ -5,3 +5,5 @@ donnees/
 scenarios/*
 !scenarios/belvedere/
 !scenarios/refuge/
+# Une histoire scellée n'est lisible que par le serveur visé.
+!scenarios/*.scelle

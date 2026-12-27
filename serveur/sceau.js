@@ -20,9 +20,11 @@ export function nouvelleCle() {
 }
 export function sceller(texte, cles) {
   const eph = generateKeyPairSync('x25519'), sel = randomBytes(16), cle = randomBytes(32);
-  return JSON.stringify({ format: FORMAT, eph: eph.publicKey.export({ format: 'jwk' }).x, sel: b64(sel),
+  // La date reste lisible : entre deux versions d'une même histoire, la plus récente gagne.
+  return JSON.stringify({ format: FORMAT, date: Date.now(), eph: eph.publicKey.export({ format: 'jwk' }).x, sel: b64(sel),
     pour: Object.fromEntries(cles.map(x => [x.slice(0, 8), chiffrer(derive(eph.privateKey, publique(x), sel), cle)])), contenu: chiffrer(cle, gzipSync(texte)) });
 }
+export const pourServeur = (scelle, privee) => { try { return Object.hasOwn(JSON.parse(scelle).pour, privee.slice(0, 8)); } catch { return false; } };
 export function ouvrir(scelle, privee) {
   const s = JSON.parse(scelle), [x, d] = privee.split('.');
   if (s?.format !== FORMAT || !Object.hasOwn(s.pour ?? {}, x.slice(0, 8))) throw new Error('Ce fichier n\'est pas scellé pour ce serveur.');

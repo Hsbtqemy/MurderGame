@@ -160,7 +160,7 @@ const V = {
     const a = accueil, l = a?.scenarios ?? [];
     return `<h1 style="margin:40px 0 24px">Rejoindre une partie</h1>
     <form id="f-code-partie" class="pile"><label for="i-partie">Code</label><input type="text" id="i-partie" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false"><button class="go">Rejoindre</button></form>
-    ${creer ? `<h2>Créer une partie</h2><form id="f-creer" class="pile"><label for="i-hist">Histoire</label><select id="i-hist">${l.map(s => `<option value="${esc(s.id)}">${esc(s.titre)}, ${s.min} à ${s.max} joueurs</option>`).join('')}</select>
+    ${creer ? `<h2>Créer une partie</h2><form id="f-creer" class="pile"><label for="i-hist">Histoire</label><select id="i-hist">${l.map(s => `<option value="${esc(s.id)}">${esc(s.titre)}, ${s.min} à ${s.max} joueurs</option>`).join('')}</select>${(a?.fermees ?? []).map(f => `<p class="err">L'histoire « ${esc(f.nom)} » ne s'ouvre pas. ${f.cle ? 'Elle est scellée pour une autre clé que celle de ce serveur : <a href="/sceau">envoie la clé actuelle</a> à son auteur.' : 'Son fichier est abîmé, ou contient une erreur : demande-en un autre à son auteur.'}</p>`).join('')}
     <label for="i-nom">Ton prénom</label><input type="text" id="i-nom" maxlength="20" autocomplete="given-name">
     ${a?.cle ? '<label for="i-cle">Clé d\'organisateur</label><input type="text" id="i-cle" autocomplete="off" autocapitalize="off" spellcheck="false">' : ''}
     <label class="chk"><input type="checkbox" id="i-joue" checked><span>Je joue aussi</span></label>
