@@ -174,6 +174,8 @@ const transmettre = (P, m, mots) => { const a = loyalA(m); if (a) mots.forEach(x
 const allier = (P, m, autre) => {
   exiger(!loyalA(m) && !loyalA(autre), "L'un de vous est déjà engagé dans une alliance.");
   m.allies[autre.id] = 1; autre.allies[m.id] = 1;
+  // S'allier à quelqu'un de son passé réveille l'impression du lien. On n'a qu'un allié à la fois : impossible de tester toute la table.
+  if (lien(P, m.perso, autre.perso)) for (const [p, q] of [[m, autre], [autre, m]]) if (!p.impressions.includes(q.id)) p.impressions.push(q.id);
   transmettre(P, m, m.trouves); transmettre(P, autre, autre.trouves);
 };
 export const pause = (P, m, on, t) => {
@@ -186,7 +188,8 @@ export const pause = (P, m, on, t) => {
 const preciser = (P, m, i, crans) => {
   const avant = net(i); i.crans = Math.min(3, i.crans + crans); i.faux = null;
   if (avant || !net(i)) return false;
-  if (m.file.length) m.mots.push(m.file.shift());
+  // Au dernier souvenir, toute la réserve sort : plus rien ne la libérerait, et un retardataire peut en avoir besoin.
+  m.mots.push(...m.file.splice(0, Object.values(m.identite).every(net) ? m.file.length : 1));
   return true;
 };
 

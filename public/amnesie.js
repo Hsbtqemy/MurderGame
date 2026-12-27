@@ -33,9 +33,9 @@ export function amnesie({ E, K, choix, cles, esc, s, nom, face, autres, avis, ch
   };
   const alliance = m => {
     const al = Object.keys(m.allies), possibles = autres().filter(p => !m.allies[p.id]);
-    return `${hd('h2', 'ally', 'Alliance')}
+    return `${hd('h2', 'pacte', 'Alliance')}
     ${m.offres.map(i => `<div class="paper"><h3>${nom(i)} te propose une alliance</h3><div class="row"><button class="go" style="flex:1" data-yes="${i}">Accepter</button><button class="line" style="flex:1" data-no="${i}">Refuser</button></div></div>`).join('')}
-    ${al.map(i => `<div class="pers">${face(i)}<div><h3>${nom(i)}</h3><p>${m.allies[i] === 2 ? 'Trahison secrète' : 'Indices partagés'}</p></div>${m.allies[i] === 1 ? `<button class="line full" data-bet="${i}">${confirmer('t' + i, 'Trahir en secret', 'Confirmer la trahison')}</button>` : ''}</div>`).join('')}
+    ${al.map(i => `<div class="pers">${face(i)}<div><h3>${nom(i)}</h3><p>${m.allies[i] === 2 ? 'Trahison secrète' : 'Indices partagés'}</p>${m.impressions[i] ? `<p>${esc(m.impressions[i])}</p>` : ''}</div>${m.allies[i] === 1 ? `<button class="line full" data-bet="${i}">${confirmer('t' + i, 'Trahir en secret', 'Confirmer la trahison')}</button>` : ''}</div>`).join('')}
     ${al.some(i => m.allies[i] === 1) ? '' : m.envoyees.length ? `<div class="row"><p style="flex:1;margin:0">Proposition envoyée à ${m.envoyees.map(nom).join(', ')}</p><button id="a-annuler">Annuler</button></div>` : possibles.length ? `<label for="i-ally">Proposer à</label><div class="row"><select id="i-ally" data-garde style="flex:1 1 150px;width:auto">${possibles.map(p => `<option value="${p.id}">${esc(p.nom)}</option>`).join('')}</select><button class="ice" id="a-send">Proposer</button></div>` : ''}`;
   };
   const tete = (p, i) => {

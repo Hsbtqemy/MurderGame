@@ -93,7 +93,7 @@ L'app les tire au sort. Dans tous les textes, `{tic:camille}` et `{objet:camille
   "sacha":   { "impression": "Cette voix te met en colère.", "phrase": "Camille ne t'a jamais pardonné.", "scene": "…" } } ]
 ```
 
-- `impression` s'affiche quand un mot juste vient de cette personne.
+- `impression` s'affiche quand un mot juste vient de cette personne, ou quand les deux joueurs s'allient. Elle ne dit pas quel est le lien.
 - `phrase` s'ajoute à la fiche, une fois le nom retrouvé.
 - `scene` est la moitié reçue lors du face-à-face.
 - Un lien avec un personnage non joué est ignoré.

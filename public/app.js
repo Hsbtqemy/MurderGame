@@ -18,6 +18,7 @@ const carnetVide = () => ({ notes: [], ans: {}, links: [], tags: {}, mark: {}, g
 const RULES = {
   corbeau: "N'importe qui peut être le corbeau, même le coupable. Ses menaces ne prouvent rien.",
   poche: "Tout ce que tu trouves n'est pas vrai. Montrer un objet ne montre pas ce que tu en penses.",
+  pacte: 'Un seul allié à la fois. Vous partagez les indices que vous trouvez, et chacun peut trahir en secret. Si vos passés se croisent, une impression revient.',
   dire: "Place-les naturellement. Ils réveillent peut-être la mémoire de quelqu'un.",
   entendre: "Le mot compte seulement s'il vient de la bonne personne. Trois essais sans effet, et il faut attendre.",
   mot: "Glisse ce mot dans une conversation. Cinq minutes sans être dénoncé, c'est gagné.",

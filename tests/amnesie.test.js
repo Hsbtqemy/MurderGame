@@ -159,8 +159,11 @@ test('pause, retardataires et aide de l\'organisateur', () => {
 });
 
 test('un retardataire non prévu ne bloque personne', () => {
-  const P = lancer(H[0], 4); jeu.rejoindre(P, { id: 'm4', nom: 'Joueur 4', orga: false }, T); jeu.rejoindre(P, { id: 'm5', nom: 'Joueur 5', orga: false }, T);
-  toutDire(P); assert.ok(P.membres.every(m => Object.values(m.identite).every(i => i.crans === 3)));
+  let P;
+  for (let essai = 0; essai < 300; essai++) {
+    P = lancer(H[0], 4); for (const i of [4, 5]) jeu.rejoindre(P, { id: `m${i}`, nom: `Joueur ${i}`, orga: false }, T);
+    toutDire(P); assert.ok(P.membres.every(m => Object.values(m.identite).every(i => i.crans === 3)), `essai ${essai}`);
+  }
   refuse(() => jeu.rejoindre(P, { id: 'm6', nom: 'Joueur 6', orga: false }, T));
 });
 
@@ -320,3 +323,11 @@ test('la fiche se remplit avec les souvenirs, et une fausse ligne ressemble à u
   poserLeurre(P, m); x.mots.push('neutre'); fait(P, m, { type: 'entendre', mot: 'neutre', qui: x.id }); assert.deepEqual(traits()[1], { texte: 'trait-souffle-0', sur: false }); etanche(P);
 });
 const poserLeurre = (P, m) => { vue(P, m); m.poche.leurre = 0; };
+
+test('s\'allier à quelqu\'un de son passé réveille une impression, des deux côtés', () => {
+  const P = lancer(synthese(10), 10), relies = (a, b) => P.histoire.liens.find(l => l.entre.includes(a.perso) && l.entre.includes(b.perso));
+  const [a] = P.membres, b = P.membres.find(m => m !== a && relies(a, m)), [c, d] = P.membres.filter(m => m !== a && m !== b).flatMap((m, _, r) => r.filter(x => x !== m && !relies(m, x)).map(x => [m, x]))[0];
+  for (const [p, q] of [[a, b], [c, d]]) { fait(P, p, { type: 'proposer', qui: q.id }); assert.deepEqual(vue(P, q).moi.impressions, {}); assert.equal(fait(P, q, { type: 'accepter', qui: p.id }), undefined); }
+  const l = relies(a, b); assert.deepEqual(vue(P, a).moi.impressions, { [b.id]: l[a.perso].impression }); assert.deepEqual(vue(P, b).moi.impressions, { [a.id]: l[b.perso].impression });
+  assert.deepEqual(vue(P, c).moi.impressions, {}); assert.deepEqual(vue(P, d).moi.impressions, {}); etanche(P);
+});
