@@ -84,6 +84,14 @@ const notesDe = (P, i, stade) => {
   return [...new Set([mienne, ...(P.coups ?? []).filter(c => c.type === 'note' && c.mot === i.mot).map(c => c.nom)])].filter(n => n && liste(P).includes(n)).sort((a, b) => a.localeCompare(b, 'fr'));
 };
 
+/* ---------- Se dévoiler ----------
+   Trois tours, que l'organisateur lance et termine. Une annonce est une parole publique : elle peut être fausse, et rien ne la compare au nom adopté. */
+const TOURS = 3, AU_PREMIER = 2;
+const toursDe = P => P.tours ??= { n: 0, active: false, annonces: [] };
+/** Au troisième tour, une accusation déjà scellée suffit : une table peut accuser sans avoir tout trouvé. */
+const tourPossible = (P, n) => n === 1 ? avancee(P) >= 0.5 : n === 2 ? avancee(P) >= 0.75 : n === TOURS && (avancee(P) >= 1 || table(P).some(m => m.accuse));
+const annoncesDuTour = P => toursDe(P).annonces.filter(x => x.n === P.tours.n);
+
 /* ---------- Distribution des mots ---------- */
 /** Pour chaque mot utile, le texte à afficher et les rôles qu'il touche. */
 function motsUtiles(H, roles) {
@@ -332,6 +340,16 @@ export const JOUEUR = {
   },
   refuser(P, m, a) { m.offres = m.offres.filter(o => o !== a.qui); },
   trahir(P, m, a) { exiger(m.allies[tenu(P, a.qui).id] === 1, "Vous n'êtes pas alliés."); m.allies[a.qui] = 2; },
+  /** Annonce un nom à toute la table, vrai ou faux. */
+  devoiler(P, m, a, t) {
+    const s = toursDe(P), dits = annoncesDuTour(P); exiger(s.active && !P.ouvert, "Ce n'est pas le moment de te dévoiler.");
+    exiger(a.nom === null || liste(P).includes(a.nom), 'Choisis un nom.');
+    exiger(!dits.some(x => x.id === m.id), "Ton annonce est déjà faite pour ce tour.");
+    exiger(s.n > 1 || dits.length < AU_PREMIER, 'Deux personnes se sont déjà dévoilées. Attends le prochain tour.');
+    s.annonces.push({ n: s.n, id: m.id, nom: a.nom, t });
+    noter(P, t, a.nom === null ? `${m.nom} dit ne pas être sur la liste.` : `${m.nom} dit être ${a.nom}.`, m.id);
+    return "C'est annoncé.";
+  },
   pause(P, m, a, t) { pause(P, m, !!a.on, t); },
   resumeLu(P, m) { m.resume = null; },
   carnet(P, m, a) { carnet(m, a); },
@@ -380,6 +398,14 @@ export const ORGA = {
     s.active = a.on; s.depuis = t;
     noter(P, t, a.on ? `La scène ${s.n} commence.` : `Fin de la scène ${s.n}. Entracte.`);
   },
+  /** Ouvre le prochain tour où l'on peut se dévoiler, ou termine celui en cours. */
+  tour(P, m, a, t) {
+    const s = toursDe(P); exiger(typeof a.on === 'boolean', 'Action inconnue.');
+    if (s.active === a.on) return; // deux appuis de suite
+    if (a.on) { exiger(!P.ouvert, 'Le dénouement est ouvert.'); exiger(tourPossible(P, s.n + 1), 'Trop tôt pour ce tour.'); s.n++; }
+    s.active = a.on;
+    noter(P, t, a.on ? 'Vous pouvez vous dévoiler.' : 'Vous ne pouvez plus vous dévoiler.');
+  },
   /** Débloque un joueur sans rien montrer à l'organisateur : même réponse qu'il reste ou non quelque chose à retrouver. */
   aider(P, m, a, t) {
     const x = tenu(P, a.id), i = Object.values(x.identite).filter(i => !net(i)).sort((a, b) => b.crans - a.crans)[0];
@@ -403,7 +429,9 @@ export function completerVue(P, m, v, { t, enLigne }) {
   v.depot = H.depot; v.questions = H.questions; v.reveil = H.reveil; v.liste = liste(P); v.avecCorbeau = !!P.corbeau; v.nomLibre = nomLibre(P);
   v.table = js.map(x => ({ id: x.id, nom: x.nom, etat: etatJoueur(x), pause: x.pause }));
   v.journal = P.journal.slice(-12).map(({ t, x }) => ({ t, x }));
-  if (m.orga) v.orga = {
+  const s = toursDe(P), actif = s.active && !P.ouvert, dits = annoncesDuTour(P);
+  v.tours = { n: s.n, active: actif, complet: s.n === 1 && dits.length >= AU_PREMIER, dernier: s.n === TOURS, annonces: s.annonces.map(({ id, nom, t }) => ({ id, nom, t })), fait: dits.some(x => x.id === m.id) };
+  if (m.orga) v.orga = { tour: actif || P.ouvert || s.n >= TOURS ? null : { n: s.n + 1, possible: tourPossible(P, s.n + 1) },
     membres: P.membres.map(x => ({ id: x.id, nom: x.nom, joue: !!x.perso, etat: x.perso ? etatJoueur(x) : 'Organise', pause: !!x.pause, accuse: !!x.accuse, enLigne: x.fictif || enLigne.has(x.id) })),
     enveloppes: H.indices.map((_, i) => !!P.enveloppes[i]), reste: H.indices.length - P.partages.length, scelles: js.filter(x => x.accuse).length };
 

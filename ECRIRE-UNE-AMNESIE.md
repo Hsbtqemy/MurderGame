@@ -120,6 +120,10 @@ Tout est facultatif, mais dès qu'un souvenir a une `fiche`, tous les autres et 
 
 Sans `nomLibre`, l'app dit au joueur si son nom est juste.
 
+## Se dévoiler
+
+Rien à écrire dans l'histoire. Trois fois dans la partie, l'organisateur peut ouvrir un tour où chacun annonce à la table qui il est : à la moitié des cartes au dossier commun, aux trois quarts, puis quand elles y sont toutes ou dès la première accusation. L'annonce peut être fausse, et l'app ne la commente pas. Au dénouement, on lit pour chaque joueur le nom annoncé, le nom adopté et le vrai.
+
 ## Les trouvailles
 
 Facultatif. Un souvenir d'identité peut cacher un objet, trouvé au premier mot qui le touche, mot trompeur compris. Chacun doit pouvoir douter de soi.

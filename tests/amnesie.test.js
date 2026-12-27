@@ -339,7 +339,7 @@ test('avec un nom libre, rien ne dit si le nom est juste avant le dénouement', 
   assert.deepEqual(verifier(libre(10)), { erreurs: [], avis: [] }); const g = libre(10); g.personnages[0].bio = 'Tu es arrivé hier.'; assert.equal(verifier(g).avis.length, 1);
   const P = lancer(libre(10), 10); toutDire(P); const m = P.membres.find(m => m.perso === 'pb'), nommer = (Q, nom, t = T) => fait(Q, Q.membres.find(x => x.id === m.id), { type: 'nommer', nom }, t);
   const juste = leNom(P, m), faux = 'Persoccc Nom', tirages = [juste, faux, null, 'Defunt Nom'].map(nom => { const Q = structuredClone(P); assert.equal(nommer(Q, nom), "C'est noté."); return Q; });
-  const sansNom = Q => { const v = vue(Q, Q.membres.find(x => x.id === m.id)); v.moi.fiche = { ...v.moi.fiche, nom: 0, bio: 0, surListe: 0 }; return v; };
+  const sansNom = Q => { const v = vue(Q, Q.membres.find(x => x.id === m.id)); v.moi.fiche = { ...v.moi.fiche, nom: 0, bio: 0, surListe: 0 }; if (v.moi.corbeau) v.moi.corbeau.noms = 0; return v; };
   tirages.forEach(Q => assert.deepEqual(sansNom(Q), sansNom(tirages[0])));
   // Personne d'autre, organisateur compris, ne voit de différence.
   tirages.forEach(Q => P.membres.filter(x => x.id !== m.id).forEach((x, i) => assert.deepEqual(jeu.vue(Q, x.id, { t: T }), jeu.vue(tirages[0], x.id, { t: T }))));
@@ -371,4 +371,23 @@ test('avec un nom libre, une lettre va à ceux qui portent le nom, ou attend que
 test('une partie entière en nom libre, sans fuite, au refuge', () => {
   for (const h of verites(refuge)) { const P = lancer(h, 6); toutDire(P); for (const m of P.membres) fait(P, m, { type: 'nommer', nom: leNom(P, m) }); etanche(P);
     for (const i of h.indices) for (const m of P.membres) fait(P, m, { type: 'indice', mot: i.mot }); etanche(P); const c = P.membres.find(m => h.coupables.includes(m.perso)); assert.ok(vue(P, c).moi.souvenirs.some(s => s.coupable)); }
+});
+
+test('se dévoiler : trois tours, lancés par l\'organisateur, sans rien dire du vrai', () => {
+  const P = lancer(libre(10), 10), [o, a, b, c] = P.membres, H = P.histoire, on = x => fait(P, o, { type: 'tour', on: x }), dire = (m, nom) => fait(P, m, { type: 'devoiler', nom }), noms = vue(P, o).liste;
+  const verser = part => { for (const i of H.indices.slice(0, Math.ceil(H.indices.length * part))) if (!P.partages.some(x => x.mot === i.mot)) { if (!vue(P, o).moi.indices.some(x => x.mot === i.mot)) fait(P, o, { type: 'indice', mot: i.mot }); fait(P, o, { type: 'partager', mot: i.mot }); } };
+  refuse(() => on(true), /Trop tôt/); refuse(() => dire(a, noms[0]), /pas le moment/); refuse(() => fait(P, a, { type: 'tour', on: true }), /organisateur/);
+  assert.deepEqual(vue(P, o).orga.tour, { n: 1, possible: false }); verser(0.5); assert.deepEqual(vue(P, o).orga.tour, { n: 1, possible: true }); on(true); on(true); assert.equal(P.tours.n, 1);
+  refuse(() => dire(a, 'Personne'), /Choisis/); const juste = leNom(P, a), faux = noms.find(n => n !== juste);
+  // Vrai ou faux, tout le monde lit la même chose, au nom près.
+  const vues = [juste, faux].map(nom => { const Q = structuredClone(P); assert.equal(fait(Q, Q.membres[1], { type: 'devoiler', nom }), "C'est annoncé."); return Q.membres.map(m => JSON.stringify(vue(Q, m).tours).replaceAll(nom, '?')); }); assert.deepEqual(vues[0], vues[1]);
+  const fiches = P.membres.map(m => vue(P, m).moi); dire(a, faux); refuse(() => dire(a, juste), /déjà/); dire(b, faux); refuse(() => dire(c, null), /Deux personnes/); assert.deepEqual(P.membres.map(m => vue(P, m).moi), fiches);
+  assert.equal(vue(P, c).tours.complet, true); on(false); refuse(() => dire(c, null), /pas le moment/); refuse(() => on(true), /Trop tôt/);
+  verser(0.75); on(true); for (const m of P.membres) dire(m, null); on(false); refuse(() => on(true), /Trop tôt/);
+  // Une accusation scellée suffit pour le dernier tour, et n'empêche pas d'y parler. Le dénouement le ferme.
+  fait(P, a, { type: 'accuser', qui: b.id }); on(true); assert.equal(vue(P, a).tours.dernier, true); dire(a, juste); on(false); refuse(() => on(true), /Trop tôt/); assert.equal(vue(P, o).orga.tour, null);
+  assert.deepEqual(vue(P, c).tours.annonces.filter(x => x.id === a.id).map(x => x.nom), [faux, null, juste]);
+  // Une partie commencée avant cette règle continue.
+  const V = lancer(libre(10), 10); delete V.tours; assert.equal(vue(V, V.membres[1]).tours.n, 0);
+  const D = lancer(libre(10), 10); fait(D, D.membres[0], { type: 'accuser', qui: 'm1' }); D.tours = { n: 2, active: true, annonces: [] }; fait(D, D.membres[0], { type: 'denouement' }); assert.equal(vue(D, D.membres[1]).tours.active, false); refuse(() => fait(D, D.membres[1], { type: 'devoiler', nom: null }), /pas le moment/);
 });
