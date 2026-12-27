@@ -169,7 +169,7 @@ const JOUEUR = {
   accuser(P, m, a, t) {
     const x = tenu(P, a.qui);
     exiger(x !== m, 'Tu ne peux pas t\'accuser.');
-    exiger(!(P.ouvert && m.accuse), 'Le dénouement est ouvert, ton accusation ne change plus.');
+    exiger(!(P.ouvert && (m.accuse || P.pourTous)), 'Le dénouement est ouvert, ton accusation ne change plus.');
     if (!m.accuse) noter(P, t, `${nomDe(P, m.perso)} a scellé son accusation.`, m.perso);
     m.accuse = x.perso; m.pourquoi = String(a.pourquoi ?? '').slice(0, 1000);
   },
@@ -211,12 +211,15 @@ const ORGA = {
   },
   reveler(P, m, a, t) {
     exiger(P.etape === 'jeu', "La partie n'est pas lancée.");
-    const i = P.histoire.indices.find(i => !estPartage(P, i.mot)) ?? refuser('Tous les indices sont déjà révélés.');
-    partager(P, t, i.mot, null);
-    return 'Indice révélé';
+    const l = P.histoire.indices.filter(i => !estPartage(P, i.mot)); exiger(l.length, 'Tous les indices sont déjà révélés.');
+    for (const i of a.tout === true ? l : l.slice(0, 1)) partager(P, t, i.mot, null);
+    return a.tout === true ? 'Tous les indices sont révélés' : 'Indice révélé';
   },
   denouement(P, m, a, t) {
-    exiger(P.membres.some(x => x.accuse), "Personne n'a encore accusé.");
+    exiger(P.etape === 'jeu', "La partie n'est pas lancée.");
+    exiger(a.force === true || P.membres.some(x => x.accuse), "Personne n'a encore accusé.");
+    // En urgence, tout le monde lit la fin, même sans avoir accusé : plus personne ne peut accuser ensuite.
+    if (a.force === true) P.pourTous = true;
     if (!P.ouvert) { P.ouvert = true; noter(P, t, 'Le dénouement est ouvert.'); }
   },
 };
@@ -238,7 +241,7 @@ export function agir(P, id, a, t = Date.now()) {
 export function vue(P, id, { t = Date.now(), enLigne = new Set(), portrait = () => null } = {}) {
   const m = membre(P, id); if (!m) return null;
   const H = P.histoire, noyau = H.personnages.filter(p => p.indispensable).length;
-  const v = { rev: P.rev, mode: H.mode ?? 'classique', code: P.code, titre: H.titre, question: H.question, etape: P.etape, ouvert: P.ouvert, essai: P.essai,
+  const v = { rev: P.rev, mode: H.mode ?? 'classique', code: P.code, titre: H.titre, question: H.question, etape: P.etape, ouvert: P.ouvert, pourTous: !!P.pourTous, essai: P.essai,
     toi: { id: m.id, nom: m.nom, orga: m.orga, joue: m.joue } };
   if (P.etape === 'salle')
     return { ...v, min: noyau, max: H.personnages.length,
@@ -274,10 +277,10 @@ export function vue(P, id, { t = Date.now(), enLigne = new Set(), portrait = () 
       resume: m.resume === null ? null : P.journal.slice(m.resume).filter(l => l.qui !== m.perso).map(({ t, x }) => ({ t, x })),
     };
   }
-  // Le dénouement n'est envoyé qu'une fois ouvert, et seulement à qui a accusé (ou à un organisateur qui ne joue pas).
-  if (P.ouvert && (m.accuse || !m.perso)) {
+  // Le dénouement n'est envoyé qu'une fois ouvert, et seulement à qui a accusé (ou à un organisateur qui ne joue pas), sauf urgence.
+  if (P.ouvert && (m.accuse || !m.perso || P.pourTous)) {
     const voix = {}; js.forEach(x => { if (x.accuse) voix[x.accuse] = (voix[x.accuse] ?? 0) + 1; });
-    v.fin = { coupables: H.coupables, texte: H.denouement, voix, total: js.filter(x => x.accuse).length, enAttente: js.filter(x => !x.accuse).length,
+    v.fin = { coupables: H.coupables, texte: H.denouement, voix, total: js.filter(x => x.accuse).length, enAttente: P.pourTous ? 0 : js.filter(x => !x.accuse).length,
       scores: js.map(x => ({ id: x.perso, n: score(P, x, t) })).sort((a, b) => b.n - a.n).slice(0, 3),
       trahisons: js.flatMap(x => Object.keys(x.allies).filter(a => x.allies[a] === 2).map(a => ({ de: x.perso, a }))) };
   }

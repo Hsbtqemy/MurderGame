@@ -1,5 +1,5 @@
 // Écrans propres au mode amnésie. Tout ce qui est commun (carnet, indices, dénouement) reste dans app.js.
-export function amnesie({ E, K, choix, cles, esc, s, nom, face, autres, avis, chk, erreur, journal, dossier, confirmer, hd, heure, fin, P }) {
+export function amnesie({ E, K, choix, cles, esc, s, nom, face, autres, avis, chk, erreur, journal, dossier, confirmer, hd, heure, fin, urgence, P }) {
   const HORS = 'Je ne suis pas sur la liste';
   const entracte = () => !!E().scene && !E().scene.active;
   // Pendant l'entracte, les attentes sont figées à leur valeur de réception.
@@ -144,6 +144,7 @@ export function amnesie({ E, K, choix, cles, esc, s, nom, face, autres, avis, ch
       <h2>Enveloppes à cacher</h2><p class="soft">Sans les ouvrir</p><ul>${o.enveloppes.map((on, i) => chk('env', i, `Enveloppe ${i + 1}`, on)).join('')}</ul><a class="btn" href="/p/${e.code}/cartes" target="_blank">Cartes à imprimer</a>
       <h2>Table bloquée</h2><button class="ice" id="b-help" style="width:100%" ${o.reste ? '' : 'disabled'}>Révéler un indice à tous</button>
       <h2>Dénouement</h2><p>${s(o.scelles, 'accusation')} scellée${o.scelles > 1 ? 's' : ''} sur ${e.table.length}</p><button class="go" id="b-open" ${e.ouvert || !o.scelles ? 'disabled' : ''}>${e.ouvert ? 'Dénouement ouvert' : confirmer('fin', 'Ouvrir le dénouement', 'Confirmer, plus de retour possible')}</button>
+      ${urgence()}
       ${e.moi ? '<p style="margin-top:20px"><button class="line" id="b-back" style="width:100%">Revenir à ma fiche</button></p>' : e.fin ? fin() : ''}`;
     },
   };

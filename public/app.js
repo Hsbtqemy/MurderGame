@@ -229,13 +229,13 @@ const V = {
   fin: () => {
     const f = E.fin, k = f.coupables, bon = k.reduce((n, i) => n + (f.voix[i] ?? 0), 0), moi = E.moi, coupable = moi && k.includes(moi.id), ok = moi && k.includes(moi.accuse);
     return `${k.map((i, n) => `<div class="who" style="margin-top:28px">${face(i)}<div><h1 style="font-size:34px">${n ? 'Et' : "C'était"} ${nom(i)}</h1></div></div>`).join('')}
-    <div class="paper ${coupable || ok ? 'ice-p' : ''}">${moi ? `<h3>${coupable ? (bon * 2 > f.total ? 'Tu as été démasqué' : "Tu t'en sors") : ok ? 'Tu avais raison' : `Tu accusais ${nom(moi.accuse)}`}</h3>` : ''}<p>${s(bon, 'accusation')} sur ${f.total} ${bon > 1 ? 'visaient' : 'visait'} juste.${f.enAttente ? ` ${f.enAttente > 1 ? `${f.enAttente} joueurs n'ont` : "1 joueur n'a"} pas encore accusé : pas de spoiler.` : ''}</p></div>
+    <div class="paper ${coupable || ok ? 'ice-p' : ''}">${moi ? `<h3>${coupable ? (bon * 2 > f.total ? 'Tu as été démasqué' : "Tu t'en sors") : ok ? 'Tu avais raison' : moi.accuse ? `Tu accusais ${nom(moi.accuse)}` : "Tu n'as accusé personne"}</h3>` : ''}<p>${f.total ? `${s(bon, 'accusation')} sur ${f.total} ${bon > 1 ? 'visaient' : 'visait'} juste.` : "Personne n'a accusé."}${f.enAttente ? ` ${f.enAttente > 1 ? `${f.enAttente} joueurs n'ont` : "1 joueur n'a"} pas encore accusé : pas de spoiler.` : ''}</p></div>
     ${f.identites ? `<h2>Qui était qui</h2>${f.identites.map(identite).join('')}<p>Dans la liste, la victime était <b>${esc(f.mort)}</b>.${moi?.accuseMort ? (moi.accuseMort === f.mort ? ' Tu avais trouvé.' : ` Tu pensais à ${esc(moi.accuseMort)}.`) : ''}</p>` : ''}
     ${f.corbeau ? `<h2>Le corbeau</h2><p>C'était <b>${nom(f.corbeau.id)}</b>, avec ${s(f.corbeau.envoyees, 'message')}. ${f.corbeau.demasque ? 'La table a trouvé.' : 'La table ne l\'a pas démasqué.'}</p>` : ''}
     ${f.coups?.length ? `<h2>Les coups du coupable</h2>${f.coups.map(c => `<p>${c.qui ? `<b>${nom(c.qui)}</b>, ${c.type === 'image' ? 'faux souvenir' : 'objet glissé'}` : `<b>${esc(c.carte)}</b>, note au crayon`} : ${esc(c.texte)}</p>`).join('')}` : ''}
     <h2>Ce qui s'est passé</h2>${f.texte.map(t => `<p>${esc(t)}</p>`).join('')}
     <h2>Côté missions</h2>${f.scores.map(x => `<p><b>${nom(x.id)}</b> : ${s(x.n, 'réussie')}</p>`).join('')}${f.trahisons.map(x => `<p><b>${nom(x.de)}</b> a trahi son alliance avec <b>${nom(x.a)}</b>.</p>`).join('')}
-    <h2>Les accusations</h2>${Object.entries(f.voix).sort((a, b) => b[1] - a[1]).map(([i, n]) => `<div class="pers">${face(i)}<div><h3>${nom(i)}</h3><p>${n} voix</p></div></div>`).join('')}`;
+    ${f.total ? `<h2>Les accusations</h2>${Object.entries(f.voix).sort((a, b) => b[1] - a[1]).map(([i, n]) => `<div class="pers">${face(i)}<div><h3>${nom(i)}</h3><p>${n} voix</p></div></div>`).join('')}` : ''}`;
   },
   orga: () => {
     const o = E.orga;
@@ -245,13 +245,28 @@ const V = {
     <h2>Enveloppes à cacher</h2><p class="soft">Sans les ouvrir</p><ul>${o.enveloppes.map((on, i) => chk('env', i, `Enveloppe ${i + 1}`, on)).join('')}</ul><a class="btn" href="/p/${E.code}/cartes" target="_blank">Cartes à imprimer</a>
     <h2>Table bloquée</h2><button class="ice" id="b-help" style="width:100%" ${o.reste ? '' : 'disabled'}>Révéler un indice à tous</button>${erreur()}
     <h2>Dénouement</h2><p>${s(o.scelles, 'accusation')} scellée${o.scelles > 1 ? 's' : ''} sur ${E.table.length}</p><button class="go" id="b-open" ${E.ouvert || !o.scelles ? 'disabled' : ''}>${E.ouvert ? 'Dénouement ouvert' : confirmer('fin', 'Ouvrir le dénouement', 'Confirmer, plus de retour possible')}</button>
+    ${urgence()}
     ${E.moi ? '<p style="margin-top:20px"><button class="line" id="b-back" style="width:100%">Revenir à ma fiche</button></p>' : E.fin ? V.fin() : ''}`;
   },
 };
 
+/* ---------- Urgence ----------
+   Des gestes pour débloquer la partie. Avant la fin, aucun n'apprend quoi que ce soit à un organisateur qui joue. */
+const URGENCES = {
+  lever: ["Trop d'attente", 'Lever toutes les attentes', 'lever', {}],
+  reveil: ["Personne ne retrouve qui il est", 'Rendre tous leurs souvenirs', 'reveilTotal', {}],
+  cartes: ['Des cartes sont perdues', 'Montrer toutes les cartes à tous', 'reveler', { tout: true }],
+  tour: ['Il est temps de se dévoiler', 'Lancer le tour maintenant', 'tour', { on: true, force: true }],
+  fin: ['Il faut terminer', 'Donner la solution à tous', 'denouement', { force: true }] };
+const urgence = () => {
+  const o = E.orga, amn = estAmnesie(), oui = { lever: amn && !E.ouvert, reveil: amn && !E.ouvert, cartes: o.reste > 0 && !E.ouvert, tour: amn && o.tour && !o.tour.possible, fin: !E.pourTous };
+  return `<details id="d-urgence" class="urgence"><summary>Urgence</summary>${Object.keys(URGENCES).filter(k => oui[k]).map(k => `<p>${URGENCES[k][0]}</p><button class="line" data-urgence="${k}">${confirmer('u' + k, URGENCES[k][1], k === 'fin' ? 'Confirmer, la partie sera finie' : 'Confirmer')}</button>`).join('')}
+    <p><b>Un joueur est coincé ?</b> ${amn ? '« Envoyer un souvenir », à côté de son prénom.' : 'Révèle un indice à tous.'}</p><p><b>Un joueur est parti ?</b> « Absent », à côté de son prénom.</p><p><b>Un téléphone est perdu ?</b> « Nouveau téléphone », à côté du prénom. Si c'est le tien, ouvre la partie ailleurs et entre ta clé d'organisateur comme code d'accès.</p></details>`;
+};
+
 /* ---------- Carnet ---------- */
 const note = n => `<div class="note"><div class="row"><b>${esc(n.k)}</b><small>${heure(n.t)}</small></div><p>${esc(n.x)}</p>${n.who.length || n.q !== '' || n.c ? `<div class="refs">${n.who.filter(P).map(i => `<span>${face(i)}${prenom(i)}</span>`).join('')}${n.q !== '' ? `<span>${esc(E.questions[n.q])}</span>` : ''}${n.c && indice(n.c) ? `<span>${esc(indice(n.c).titre)}</span>` : ''}</div>` : ''}<div class="row"><button data-edit="${n.id}">Modifier</button><button data-del="${n.id}">${confirmer('n' + n.id, 'Effacer', 'Effacer pour de bon')}</button></div></div>`;
-const { V: VA, WIZ: WIZA, hypothese, annonce } = amnesie({ E: () => E, K: () => K, choix: () => pick, cles: () => cles, esc, s, nom, face, autres, avis, chk, erreur, journal, dossier: i => dossier(i), confirmer, hd, heure, fin: () => V.fin(), P });
+const { V: VA, WIZ: WIZA, hypothese, annonce } = amnesie({ E: () => E, K: () => K, choix: () => pick, cles: () => cles, esc, s, nom, face, autres, avis, chk, erreur, journal, dossier: i => dossier(i), confirmer, hd, heure, fin: () => V.fin(), urgence: () => urgence(), P });
 /** Au dénouement : le nom annoncé à la table, le nom adopté en secret, le vrai. */
 const identite = x => {
   const dits = E.tours.annonces.filter(a => a.id === x.id).map(a => a.nom ?? 'Hors liste').filter((n, i, l) => n !== l[i - 1]);
@@ -462,6 +477,7 @@ document.addEventListener('click', async e => {
   else if (d.lettre) await agir('lettreLue', { i: +d.lettre });
   else if (d.face) await agir('face', { qui: d.face });
   else if (d.nonface) await agir('refuserFace', { qui: d.nonface });
+  else if (d.urgence) { if (certain('u' + d.urgence)) { const [, , type, donnees] = URGENCES[d.urgence]; if (await agir(type, donnees)) bulle(msg ||= "C'est fait"); } }
   else if (d.aider) { if (certain('a' + d.aider)) await agir('aider', { id: d.aider }); }
   else if (d.yes) await agir('accepter', { qui: d.yes });
   else if (d.no) await agir('refuser', { qui: d.no });

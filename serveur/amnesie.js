@@ -356,7 +356,7 @@ export const JOUEUR = {
   accuser(P, m, a, t) {
     const x = tenu(P, a.qui);
     exiger(x !== m, "Tu ne peux pas t'accuser.");
-    exiger(!(P.ouvert && m.accuse), 'Le dénouement est ouvert, ton accusation ne change plus.');
+    exiger(!(P.ouvert && (m.accuse || P.pourTous)), 'Le dénouement est ouvert, ton accusation ne change plus.');
     exiger(!a.mort || liste(P).includes(a.mort), 'Ce nom n\'est pas sur la liste.');
     const c = a.corbeau && P.corbeau ? tenu(P, a.corbeau) : null; exiger(c !== m, "Tu ne peux pas t'accuser.");
     if (!m.accuse) noter(P, t, `${m.nom} a scellé son accusation.`, m.id);
@@ -369,6 +369,7 @@ const peutNommer = m => { const l = Object.values(m.identite); return l.some(net
 /** Porter un nom de la liste, juste ou non. La réponse est toujours la même. */
 function adopter(P, m, a, t) {
   exiger(a.nom === null || liste(P).includes(a.nom), 'Choisis un nom.');
+  exiger(!(P.ouvert && (m.accuse || P.pourTous)), 'Le dénouement est ouvert, ton nom ne change plus.');
   if (m.nomTrouve) {
     exiger(!m.accuse, 'Ton accusation est scellée, ton nom ne change plus.');
     exiger(m.nomPorte !== a.nom, 'Tu portes déjà ce nom.');
@@ -377,7 +378,6 @@ function adopter(P, m, a, t) {
     m.changements++;
   } else {
     exiger(peutNommer(m), 'Tu ne te souviens pas encore assez.');
-    exiger(!(P.ouvert && m.accuse), 'Le dénouement est ouvert.');
     m.nomTrouve = true; fouiller(m);
   }
   m.nomPorte = a.nom; m.nomApres = ici(P, t) + delais(P).nom; releverCourrier(P, m);
@@ -402,9 +402,19 @@ export const ORGA = {
   tour(P, m, a, t) {
     const s = toursDe(P); exiger(typeof a.on === 'boolean', 'Action inconnue.');
     if (s.active === a.on) return; // deux appuis de suite
-    if (a.on) { exiger(!P.ouvert, 'Le dénouement est ouvert.'); exiger(tourPossible(P, s.n + 1), 'Trop tôt pour ce tour.'); s.n++; }
+    if (a.on) { exiger(!P.ouvert, 'Le dénouement est ouvert.'); exiger(s.n < TOURS, 'Les trois tours sont passés.'); exiger(a.force === true || tourPossible(P, s.n + 1), 'Trop tôt pour ce tour.'); s.n++; }
     s.active = a.on;
     noter(P, t, a.on ? 'Vous pouvez vous dévoiler.' : 'Vous ne pouvez plus vous dévoiler.');
+  },
+  /** Urgence : plus personne n'attend. */
+  lever(P, m, a, t) {
+    for (const x of table(P)) { x.saisieApres = x.nomApres = x.faceApres = x.lettreApres = x.echecs = 0; }
+    noter(P, t, "L'organisation a levé toutes les attentes."); return 'Attentes levées';
+  },
+  /** Urgence : tous les souvenirs d'identité deviennent nets, chez tout le monde. */
+  reveilTotal(P, m, a, t) {
+    for (const x of table(P)) for (const s of fiche(P, x.perso).identite) { const i = x.identite[s.id]; if (!net(i)) { preciser(P, x, i, 3); trouver(P, x, s); } }
+    noter(P, t, "L'organisation a rendu ses souvenirs à chacun."); return 'Souvenirs rendus';
   },
   /** Débloque un joueur sans rien montrer à l'organisateur : même réponse qu'il reste ou non quelque chose à retrouver. */
   aider(P, m, a, t) {
@@ -472,12 +482,12 @@ export function completerVue(P, m, v, { t, enLigne }) {
       resume: m.resume === null ? null : P.journal.slice(m.resume).filter(l => l.qui !== m.id).map(({ t, x }) => ({ t, x })),
     };
   }
-  if (P.ouvert && (m.accuse || !m.perso)) {
+  if (P.ouvert && (m.accuse || !m.perso || P.pourTous)) {
     const voix = {}; js.forEach(x => { if (x.accuse) voix[x.accuse] = (voix[x.accuse] ?? 0) + 1; });
     v.fin = { coupables: js.filter(x => H.coupables.includes(x.perso)).map(x => x.id), mort: H.mort.nom, corbeau: corbeauFin(P, js),
       coups: (P.coups ?? []).map(c => ({ type: c.type, qui: c.qui ?? null, texte: T(c.type === 'image' ? H.sabotage.images[c.n].image ?? H.sabotage.images[c.n] : c.type === 'objet' ? H.sabotage.objets[c.n].objet : `Demandez à ${c.nom}`), carte: c.mot ? indice(P, c.mot).titre : null })), texte: H.denouement.map(T), voix,
       identites: js.map(x => ({ id: x.id, nom: fiche(P, x.perso).nom, ...(nomLibre(P) ? { juste: x.nomTrouve && nomPorte(P, x) === nomJuste(fiche(P, x.perso)), porte: x.nomTrouve ? x.nomPorte ?? 'Hors liste' : null } : {}) })),
-      total: js.filter(x => x.accuse).length, enAttente: js.filter(x => !x.accuse).length,
+      total: js.filter(x => x.accuse).length, enAttente: P.pourTous ? 0 : js.filter(x => !x.accuse).length,
       scores: js.map(x => ({ id: x.id, n: score(P, x, true) })).sort((a, b) => b.n - a.n).slice(0, 3),
       trahisons: js.flatMap(x => Object.keys(x.allies).filter(a => x.allies[a] === 2).map(a => ({ de: x.id, a }))) };
   }

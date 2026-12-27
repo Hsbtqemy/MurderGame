@@ -106,3 +106,4 @@ details{border-top:1px solid #7d3143}summary{min-height:48px;padding:12px 0;font
 #top .signal{color:var(--hot);font-weight:600}
 .qui{margin:14px 0}.qui dl{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:10px;margin:4px 0 0}.qui dt{font-size:13px;color:var(--soft)}.qui dd{margin:0;overflow-wrap:anywhere}
 #over.mem .skip{color:var(--deep)}
+.urgence{margin-top:32px;border-top:1px solid var(--lift);padding-top:12px}.urgence button{width:100%;margin-bottom:12px}

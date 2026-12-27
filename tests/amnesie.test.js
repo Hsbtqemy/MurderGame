@@ -385,9 +385,28 @@ test('se dévoiler : trois tours, lancés par l\'organisateur, sans rien dire du
   assert.equal(vue(P, c).tours.complet, true); on(false); refuse(() => dire(c, null), /pas le moment/); refuse(() => on(true), /Trop tôt/);
   verser(0.75); on(true); for (const m of P.membres) dire(m, null); on(false); refuse(() => on(true), /Trop tôt/);
   // Une accusation scellée suffit pour le dernier tour, et n'empêche pas d'y parler. Le dénouement le ferme.
-  fait(P, a, { type: 'accuser', qui: b.id }); on(true); assert.equal(vue(P, a).tours.dernier, true); dire(a, juste); on(false); refuse(() => on(true), /Trop tôt/); assert.equal(vue(P, o).orga.tour, null);
+  fait(P, a, { type: 'accuser', qui: b.id }); on(true); assert.equal(vue(P, a).tours.dernier, true); dire(a, juste); on(false); refuse(() => on(true), /trois tours/); assert.equal(vue(P, o).orga.tour, null);
   assert.deepEqual(vue(P, c).tours.annonces.filter(x => x.id === a.id).map(x => x.nom), [faux, null, juste]);
   // Une partie commencée avant cette règle continue.
   const V = lancer(libre(10), 10); delete V.tours; assert.equal(vue(V, V.membres[1]).tours.n, 0);
   const D = lancer(libre(10), 10); fait(D, D.membres[0], { type: 'accuser', qui: 'm1' }); D.tours = { n: 2, active: true, annonces: [] }; fait(D, D.membres[0], { type: 'denouement' }); assert.equal(vue(D, D.membres[1]).tours.active, false); refuse(() => fait(D, D.membres[1], { type: 'devoiler', nom: null }), /pas le moment/);
+});
+
+test('urgence : chaque blocage se lève, et rien ne fuit avant la fin', () => {
+  const P = lancer(libre(10), 10), [o, a, b] = P.membres, orga = (type, x = {}) => fait(P, o, { type, ...x });
+  for (const type of ['lever', 'reveilTotal']) refuse(() => fait(P, a, { type }), /organisateur/); refuse(() => fait(P, a, { type: 'denouement', force: true }), /organisateur/);
+  for (let i = 0; i < 3; i++) fait(P, a, { type: 'entendre', mot: 'girafe' + i, qui: b.id }); refuse(() => fait(P, a, { type: 'entendre', mot: 'zebre', qui: b.id }), /Réessaie/);
+  orga('lever'); fait(P, a, { type: 'entendre', mot: 'zebre', qui: b.id }); assert.equal(vue(P, a).moi.saisie, 0); etanche(P);
+  orga('reveilTotal'); orga('reveilTotal'); etanche(P); for (const m of P.membres) { assert.equal(vue(P, m).moi.peutNommer, true); assert.equal(m.file.length, 0); fait(P, m, { type: 'nommer', nom: null }); }
+  orga('lever'); fait(P, a, { type: 'nommer', nom: 'Defunt Nom' });
+  orga('tour', { on: true, force: true }); assert.equal(vue(P, a).tours.active, true); orga('tour', { on: false }); etanche(P);
+  assert.equal(orga('reveler', { tout: true }), 'Tous les indices sont révélés'); assert.equal(vue(P, a).moi.indices.length, P.histoire.indices.length); etanche(P);
+  for (let i = 0; i < 2; i++) { orga('tour', { on: true, force: true }); orga('tour', { on: false }); } refuse(() => orga('tour', { on: true, force: true }), /trois tours/);
+  refuse(() => orga('denouement'), /accusé/); orga('denouement', { force: true });
+  for (const m of P.membres) { const f = vue(P, m).fin; assert.equal(f.total, 0); assert.equal(f.enAttente, 0); assert.deepEqual(f.voix, {}); }
+  refuse(() => fait(P, a, { type: 'accuser', qui: b.id }), /ouvert/); refuse(() => fait(P, a, { type: 'nommer', nom: 'Absent Un' }), /ouvert/);
+});
+test('urgence : la solution peut suivre un dénouement déjà ouvert', () => {
+  const P = lancer(libre(10), 10), [o, a, b] = P.membres; fait(P, a, { type: 'accuser', qui: b.id }); fait(P, o, { type: 'denouement' });
+  assert.equal(vue(P, b).fin, undefined); fait(P, o, { type: 'denouement', force: true }); assert.ok(vue(P, b).fin);
 });

@@ -155,3 +155,9 @@ test('un code d\'accès ne sert qu\'une fois et laisse une trace', () => {
   assert.equal(jeu.membreDuCode(P, acces.cle, T), null);
   assert.match(P.journal.at(-1).x, /changé de téléphone/);
 });
+
+test('en urgence, l\'organisateur montre toutes les cartes puis donne la solution à tous', () => {
+  const P = lancer(5); assert.throws(() => jeu.agir(P, 'm1', { type: 'denouement', force: true }, T), jeu.Refus);
+  jeu.agir(P, 'm0', { type: 'reveler', tout: true }, T); assert.equal(jeu.vue(P, 'm1', { t: T }).moi.indices.length, P.histoire.indices.length); assert.equal(jeu.vue(P, 'm1', { t: T }).fin, undefined);
+  jeu.agir(P, 'm0', { type: 'denouement', force: true }, T); assert.ok(jeu.vue(P, 'm1', { t: T }).fin); assert.throws(() => jeu.agir(P, 'm1', { type: 'accuser', qui: P.membres[2].perso }, T), jeu.Refus);
+});
