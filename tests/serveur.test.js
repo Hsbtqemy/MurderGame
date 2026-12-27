@@ -61,3 +61,17 @@ test('rien du scénario ni des parties n\'est servi en fichier', async t => {
   assert.equal((await p.appel('/images/belvedere/ada')).code, 200);
   const l = JSON.stringify((await p.appel('/api/scenarios')).texte); assert.ok(!l.includes('Basile'));
 });
+
+test('la vérité est tirée au sort, et rien ne la montre à l\'organisateur', async t => {
+  const s = await demarrer({ ...options, cleOrga: '' }); t.after(() => s.arreter());
+  const coupables = new Set(), reponses = new Set(), cartes = new Set();
+  for (let i = 0; i < 20; i++) {
+    const p = new Telephone(s.port), { code } = (await p.appel('/api/parties', { scenario: 'belvedere', nom: 'Hugo' })).texte;
+    const etat = (await p.appel(`/api/parties/${code}/etat`)).texte, id = etat.etat.toi.id;
+    reponses.add(JSON.stringify([etat, (await p.appel(`/api/parties/${code}`)).texte]).replaceAll(code, '').replaceAll(id, ''));
+    cartes.add((await p.appel(`/p/${code}/cartes`)).texte);
+    coupables.add(JSON.parse(fs.readFileSync(path.join(donnees, 'parties', `${code}.json`))).histoire.coupables.join());
+  }
+  assert.equal(coupables.size, 2); // une chance sur 500 000 de tirer vingt fois la même
+  assert.equal(reponses.size, 1); assert.equal(cartes.size, 1);
+});

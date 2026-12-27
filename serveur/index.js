@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createHash, randomBytes, randomInt } from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { chargerScenarios } from './scenario.js';
+import { chargerScenarios, verites } from './scenario.js';
 import { Stockage, CODE } from './stockage.js';
 import * as jeu from './partie.js';
 
@@ -97,7 +97,9 @@ export function demarrer({ port = 3000, hote = '127.0.0.1', donnees = path.join(
       limiter(`creer ${ip(req)}`, 20, 600_000);
       if (cleOrga && empreinte(String(a.cle ?? '')) !== empreinte(cleOrga)) throw new Http(403, "Ce n'est pas la clé d'organisateur.");
       const s = scenarios.get(String(a.scenario)); if (!s) throw new Http(400, 'Choisis une histoire.');
-      const P = jeu.creer({ code: stock.codeLibre(randomInt), scenario: s.id, histoire: s.histoire, essai: a.essai }), j = jeton();
+      // La vérité est tirée ici. Elle n'est ni affichée, ni journalisée, ni envoyée.
+      const possibles = verites(s.histoire), histoire = possibles[randomInt(possibles.length)];
+      const P = jeu.creer({ code: stock.codeLibre(randomInt), scenario: s.id, histoire, essai: a.essai }), j = jeton();
       jeu.rejoindre(P, { id: nouvelId(), nom: a.nom, jeton: empreinte(j), orga: true, joue: a.joue !== false });
       enregistrer(P);
       return json(res, 201, { code: P.code }, poser(req, P.code, j));

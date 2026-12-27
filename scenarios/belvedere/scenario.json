@@ -4,9 +4,6 @@
   "question": "Qui a tué Armand ?",
   "consigne": "Trouve qui a tué Armand",
   "depot": "Laissé à la réception",
-  "coupables": [
-    "basile"
-  ],
   "missionCoupable": "Fais accuser quelqu'un d'autre que toi",
   "personnages": [
     {
@@ -33,26 +30,6 @@
       "missions": [
         "Fais croire à quelqu'un que tu n'as pas bu de punch",
         "Obtiens que quelqu'un te confie un secret"
-      ],
-      "souvenirs": [
-        {
-          "id": "b1",
-          "titre": "Le froid du carrelage",
-          "texte": "Tu marches dans le jardin d'hiver. Armand te parle d'un certificat. Il sourit. Tu ne sais plus ce que tu lui as répondu.",
-          "besoin": [
-            "VERGLAS"
-          ]
-        },
-        {
-          "id": "b2",
-          "titre": "C'était toi",
-          "texte": "Il a refusé de te rendre le certificat. Le métronome était dans ta main gauche. Tu as frappé une fois. Personne ne t'a vu, et tu es le seul à le savoir.",
-          "besoin": [
-            "VERGLAS",
-            "SONATE"
-          ],
-          "coupable": true
-        }
       ],
       "relais": {
         "besoin": [
@@ -136,24 +113,6 @@
       "missions": [
         "Raconte un faux souvenir d'enfance, et qu'on y croie",
         "Découvre qui savait pour la vente"
-      ],
-      "souvenirs": [
-        {
-          "id": "s1",
-          "titre": "La porte claquée",
-          "texte": "Une heure du matin. Tu cries sur ton oncle, puis tu montes. Il était vivant quand tu as claqué la porte.",
-          "besoin": [
-            "VERGLAS"
-          ]
-        },
-        {
-          "id": "s2",
-          "titre": "Les clés",
-          "texte": "C'est toi qui as distribué les chambres : Victor au 2, Basile au 4, Ada au 6, Irène sous les toits.",
-          "besoin": [
-            "REGISTRE"
-          ]
-        }
       ],
       "relais": {
         "besoin": [
@@ -275,16 +234,6 @@
       "missions": [
         "Donne une heure fausse à quelqu'un",
         "Fais avouer un mensonge à un autre joueur"
-      ],
-      "souvenirs": [
-        {
-          "id": "m1",
-          "titre": "L'écriture tremblée",
-          "texte": "Tu as noté la demande à moitié endormi. Le numéro de chambre, lui, est sûr.",
-          "besoin": [
-            "REGISTRE"
-          ]
-        }
       ]
     },
     {
@@ -439,9 +388,7 @@
       "texte": "Sous l'évier de la cuisine, une fiole de somnifère. Vide. L'étiquette déconseille tout mélange avec l'alcool : pertes de mémoire."
     },
     {
-      "mot": "SONATE",
-      "titre": "Le métronome",
-      "texte": "Lourd, en bronze, caché sous une fougère. Des traces sur le socle : une main gauche l'a serré très fort."
+      "mot": "SONATE"
     },
     {
       "mot": "CORBEAU",
@@ -449,9 +396,7 @@
       "texte": "« Tu ne finiras pas l'année, Armand. » Pas de signature. Le papier est à l'en-tête de Lanzac et associés."
     },
     {
-      "mot": "REGISTRE",
-      "titre": "Le registre de nuit",
-      "texte": "Dernière ligne : « 2 h 50, chambre 4. Demande du linge propre, tout de suite. »"
+      "mot": "REGISTRE"
     },
     {
       "mot": "CHEMISE",
@@ -488,10 +433,164 @@
     "Qui était encore debout à cette heure-là ?",
     "Quels indices sont de fausses pistes ?"
   ],
-  "denouement": [
-    "Irène voulait endormir Armand. Elle a vidé ses gouttes dans le punch, et tout l'hôtel a perdu la mémoire.",
-    "À 2 h 40, Basile a réclamé son faux certificat. Armand a refusé. Basile a saisi le métronome de la main gauche.",
-    "Ada aussi est gauchère, et elle avait du sang sur les mains. Mais Victor l'entendait jouer à la même heure. Dix minutes plus tard, la chambre 4 demandait du linge propre : celle de Basile.",
-    "La lettre de menace était une plaisanterie de Victor. Le manuscrit n'était qu'un roman, et la vente n'a tué personne."
+  "versions": [
+    {
+      "id": "basile",
+      "coupables": [
+        "basile"
+      ],
+      "denouement": [
+        "Irène voulait endormir Armand. Elle a vidé ses gouttes dans le punch, et tout l'hôtel a perdu la mémoire.",
+        "À 2 h 40, Basile a réclamé son faux certificat. Armand a refusé. Basile a saisi le métronome de la main gauche.",
+        "Ada aussi est gauchère, et elle avait du sang sur les mains. Mais Victor l'entendait jouer à la même heure. Dix minutes plus tard, la chambre 4 demandait du linge propre : celle de Basile.",
+        "La lettre de menace était une plaisanterie de Victor. Le manuscrit n'était qu'un roman, et la vente n'a tué personne."
+      ],
+      "indices": {
+        "SONATE": {
+          "titre": "Le métronome",
+          "texte": "Lourd, en bronze, caché sous une fougère. Des traces sur le socle : une main gauche l'a serré très fort."
+        },
+        "REGISTRE": {
+          "titre": "Le registre de nuit",
+          "texte": "Dernière ligne : « 2 h 50, chambre 4. Demande du linge propre, tout de suite. »"
+        }
+      },
+      "personnages": {
+        "basile": {
+          "souvenirs": [
+            {
+              "id": "b1",
+              "titre": "Le froid du carrelage",
+              "texte": "Tu marches dans le jardin d'hiver. Armand te parle d'un certificat. Il sourit. Tu ne sais plus ce que tu lui as répondu.",
+              "besoin": [
+                "VERGLAS"
+              ]
+            },
+            {
+              "id": "b2",
+              "titre": "C'était toi",
+              "texte": "Il a refusé de te rendre le certificat. Le métronome était dans ta main gauche. Tu as frappé une fois. Personne ne t'a vu, et tu es le seul à le savoir.",
+              "besoin": [
+                "VERGLAS",
+                "SONATE"
+              ],
+              "coupable": true
+            }
+          ]
+        },
+        "solene": {
+          "souvenirs": [
+            {
+              "id": "s1",
+              "titre": "La porte claquée",
+              "texte": "Une heure du matin. Tu cries sur ton oncle, puis tu montes. Il était vivant quand tu as claqué la porte.",
+              "besoin": [
+                "VERGLAS"
+              ]
+            },
+            {
+              "id": "s2",
+              "titre": "Les clés",
+              "texte": "C'est toi qui as distribué les chambres : Victor au 2, Basile au 4, Ada au 6, Irène sous les toits.",
+              "besoin": [
+                "REGISTRE",
+                "SONATE"
+              ]
+            }
+          ]
+        },
+        "marius": {
+          "souvenirs": [
+            {
+              "id": "m1",
+              "titre": "L'écriture tremblée",
+              "texte": "Tu as noté la demande à moitié endormi. Le numéro de chambre, lui, est sûr.",
+              "besoin": [
+                "REGISTRE"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "solene",
+      "coupables": [
+        "solene"
+      ],
+      "denouement": [
+        "Irène voulait endormir Armand. Elle a vidé ses gouttes dans le punch, et tout l'hôtel a perdu la mémoire.",
+        "À une heure, Solène a claqué la porte. Elle est redescendue plus tard : l'acte de vente était sur la table, prêt à signer. À 2 h 40, elle a saisi le métronome.",
+        "Ensuite, par habitude, elle l'a essuyé et remis bien droit. À 2 h 50, sa clé était encore au tableau : elle n'était pas remontée dans sa chambre.",
+        "Basile avait un mobile, lui aussi, mais Armand venait de lui rendre son certificat. La lettre de menace était une plaisanterie de Victor, et le manuscrit n'était qu'un roman."
+      ],
+      "indices": {
+        "SONATE": {
+          "titre": "Le métronome",
+          "texte": "Lourd, en bronze, posé au milieu d'une table du jardin d'hiver. Essuyé avec soin et aligné, bien droit, sur le bord."
+        },
+        "REGISTRE": {
+          "titre": "Le registre de nuit",
+          "texte": "Dernière ligne : « 2 h 50. Toutes les clés sont prises, sauf celle de la nièce. Elle n'est pas dans sa chambre. »"
+        }
+      },
+      "personnages": {
+        "basile": {
+          "souvenirs": [
+            {
+              "id": "b1",
+              "titre": "Le froid du carrelage",
+              "texte": "Tu marches dans le jardin d'hiver. Armand te parle d'un certificat. Il sourit. Tu ne sais plus ce que tu lui as répondu.",
+              "besoin": [
+                "VERGLAS"
+              ]
+            },
+            {
+              "id": "b2",
+              "titre": "Les cendres",
+              "texte": "Armand t'a rendu le certificat vers une heure et demie. Tu l'as brûlé dans la cheminée du salon, puis tu es monté te coucher. Il était vivant.",
+              "besoin": [
+                "VERGLAS",
+                "SONATE"
+              ]
+            }
+          ]
+        },
+        "solene": {
+          "souvenirs": [
+            {
+              "id": "s1",
+              "titre": "La porte claquée",
+              "texte": "Une heure du matin. Tu cries sur ton oncle, puis tu montes. Il était vivant quand tu as claqué la porte.",
+              "besoin": [
+                "VERGLAS"
+              ]
+            },
+            {
+              "id": "s2",
+              "titre": "C'était toi",
+              "texte": "Tu es redescendue. L'acte de vente était sur la table, prêt à signer. Tu as pris le métronome et tu as frappé une fois. Ensuite, tu l'as remis bien droit.",
+              "besoin": [
+                "REGISTRE",
+                "SONATE"
+              ],
+              "coupable": true
+            }
+          ]
+        },
+        "marius": {
+          "souvenirs": [
+            {
+              "id": "m1",
+              "titre": "La clé au tableau",
+              "texte": "Tu as compté les clés à moitié endormi. Il en restait une, et tu es sûr du crochet : le sien.",
+              "besoin": [
+                "REGISTRE"
+              ]
+            }
+          ]
+        }
+      }
+    }
   ]
 }

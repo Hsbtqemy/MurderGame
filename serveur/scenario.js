@@ -5,8 +5,72 @@ import path from 'node:path';
 const texte = v => typeof v === 'string' && v.trim() !== '';
 export const normaliser = v => String(v ?? '').trim().toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
+/* ---------- Vérités multiples ----------
+   Une version ne change que ce qui se découvre en jouant. Tout ce qui est visible au lancement ou sur les cartes est commun,
+   sinon un joueur pourrait deviner la version tirée. */
+const CHAMPS_VERSION = ['id', 'coupables', 'denouement', 'indices', 'personnages'];
+const CHAMPS_INDICE = ['titre', 'texte'], CHAMPS_PERSONNAGE = ['souvenirs', 'relais'];
+const objet = v => !!v && typeof v === 'object' && !Array.isArray(v);
+
+/** L'histoire telle qu'elle se joue dans une version : le commun, complété par la version. */
+function resoudre({ versions, ...commun }, v) {
+  const plus = (o, cle) => Object.hasOwn(o ?? {}, cle) ? o[cle] : {};
+  return { ...commun, coupables: v.coupables, denouement: v.denouement,
+    indices: commun.indices.map(i => ({ ...i, ...plus(v.indices, i.mot) })),
+    personnages: commun.personnages.map(p => ({ ...p, ...plus(v.personnages, p.id) })) };
+}
+/** Toutes les histoires jouables d'un scénario : une seule s'il n'a pas de « versions ». */
+export const verites = s => s.versions ? s.versions.map(v => resoudre(s, v)) : [s];
+
 /** Renvoie { erreurs, avis } : une erreur empêche de jouer, un avis signale un oubli probable. */
 export function verifier(s) {
+  if (!objet(s) || s.versions === undefined) return verifierVerite(s);
+  const erreurs = [], avis = [], fin = () => ({ erreurs, avis });
+  if (!Array.isArray(s.versions) || s.versions.length < 2 || !s.versions.every(objet)) return erreurs.push('« versions » doit être une liste d\'au moins deux versions.'), fin();
+  for (const c of ['coupables', 'denouement']) if (s[c] !== undefined) erreurs.push(`Avec « versions », « ${c} » s'écrit dans chaque version, plus en haut du fichier.`);
+  for (const c of ['personnages', 'indices']) if (!Array.isArray(s[c]) || !s[c].every(objet)) erreurs.push(`Scénario : la liste « ${c} » manque ou est mal écrite.`);
+  if (erreurs.length) return fin();
+
+  const nom = (v, n) => `Version « ${texte(v.id) ? v.id : n + 1} »`, vus = new Set();
+  s.versions.forEach((v, n) => {
+    const ou = nom(v, n);
+    if (!texte(v.id)) erreurs.push(`${ou} : « id » manque.`); else if (vus.has(v.id)) erreurs.push(`${ou} : « id » en double.`); else vus.add(v.id);
+    for (const c of Object.keys(v)) if (!CHAMPS_VERSION.includes(c)) erreurs.push(`${ou} : « ${c} » ne peut pas changer d'une version à l'autre, il trahirait la version tirée.`);
+    const detail = (cle, existe, permis, quoi) => {
+      if (v[cle] === undefined) return;
+      if (!objet(v[cle])) return erreurs.push(`${ou} : « ${cle} » doit être rangé par ${quoi}.`);
+      for (const [k, o] of Object.entries(v[cle])) {
+        if (!existe(k)) erreurs.push(`${ou} : « ${k} » n'existe pas dans « ${cle} ».`);
+        if (!objet(o)) { erreurs.push(`${ou}, « ${k} » : contenu illisible.`); continue; }
+        for (const c of Object.keys(o)) if (!permis.includes(c)) erreurs.push(`${ou}, « ${k} » : « ${c} » ne peut pas changer d'une version à l'autre, il trahirait la version tirée.`);
+      }
+    };
+    detail('indices', k => s.indices.some(i => i.mot === k), CHAMPS_INDICE, 'mot de carte');
+    detail('personnages', k => s.personnages.some(p => p.id === k), CHAMPS_PERSONNAGE, 'personnage');
+  });
+  if (erreurs.length) return fin();
+
+  const toutes = verites(s), resultats = toutes.map(verifierVerite);
+  // Une remarque présente dans toutes les versions vient du commun : on ne la dit qu'une fois.
+  for (const [cle, liste] of [['erreurs', erreurs], ['avis', avis]]) {
+    const commun = new Set(resultats[0][cle].filter(m => resultats.every(r => r[cle].includes(m))));
+    liste.push(...commun);
+    resultats.forEach((r, n) => r[cle].forEach(m => commun.has(m) || liste.push(`${nom(s.versions[n], n)}. ${m}`)));
+  }
+  if (erreurs.length) return fin();
+  // Avoir ou non un souvenir manquant, ou une enveloppe laissée, se voit dès le début.
+  s.personnages.forEach((p, i) => {
+    for (const [quoi, a] of [['souvenirs', x => x.souvenirs.length > 0], ['relais', x => !!x.relais]])
+      if (new Set(toutes.map(h => a(h.personnages[i]))).size > 1) erreurs.push(`Personnage « ${p.nom} » : « ${quoi} » existe dans certaines versions seulement, ce qui trahirait la version tirée.`);
+    if (new Set(toutes.map(h => JSON.stringify(h.personnages[i].souvenirs.filter(m => !m.besoin.length)))).size > 1)
+      avis.push(`Personnage « ${p.nom} » : un souvenir visible dès le lancement change selon la version, son joueur peut la deviner.`);
+    if (new Set(toutes.map(h => JSON.stringify(h.personnages[i].souvenirs.map(m => [...m.besoin].sort().join('+')).sort()))).size > 1)
+      avis.push(`Personnage « ${p.nom} » : ses souvenirs ne reviennent pas au même moment dans toutes les versions. Un groupe qui rejoue peut s'en servir.`);
+  });
+  return fin();
+}
+
+function verifierVerite(s) {
   const erreurs = [], avis = [];
   const exige = (o, champs, ou) => champs.forEach(c => texte(o?.[c]) || erreurs.push(`${ou} : « ${c} » manque ou est vide.`));
   if (!s || typeof s !== 'object') return { erreurs: ['Le fichier ne contient pas un scénario.'], avis };

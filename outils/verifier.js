@@ -11,5 +11,5 @@ catch (e) { console.error(`Lecture impossible : ${e.message}`); process.exit(1);
 const { erreurs, avis } = verifier(s);
 erreurs.forEach(e => console.log(`ERREUR  ${e}`));
 avis.forEach(a => console.log(`AVIS    ${a}`));
-if (!erreurs.length) console.log(`« ${s.titre} » est jouable, de ${s.personnages.filter(p => p.indispensable).length} à ${s.personnages.length} joueurs.`);
+if (!erreurs.length) console.log(`« ${s.titre} » est jouable, de ${s.personnages.filter(p => p.indispensable).length} à ${s.personnages.length} joueurs${s.versions ? `, avec ${s.versions.length} vérités possibles` : ''}.`);
 process.exit(erreurs.length ? 1 : 0);
