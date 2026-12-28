@@ -4,6 +4,7 @@ import { randomInt } from 'node:crypto';
 import { normaliser } from './scenario.js';
 import { Refus, refuser, exiger, membre, noter, melanger, carnet } from './commun.js';
 import * as amnesie from './amnesie.js';
+import * as cartes from './cartes.js';
 
 export { Refus, membre };
 
@@ -176,6 +177,15 @@ const JOUEUR = {
   },
 };
 
+/** Sans cartes : confie la suivante à un joueur. */
+const donner = (P, t) => {
+  const r = cartes.donner(P, t, (m, mot) => (estAmnesie(P) ? amnesie.JOUEUR : JOUEUR).indice(P, m, { mot }, t));
+  if (r && estAmnesie(P)) amnesie.retenirSouvenirs(P);
+  return r;
+};
+/** À appeler régulièrement tant qu'un téléphone est connecté. Renvoie true si la partie a changé. */
+export const avancer = (P, t = Date.now()) => P.etape === 'jeu' && !P.ouvert && !!P.cartes && P.cartes.reste === null && !amnesie.entracte(P) && t >= P.cartes.prochaine && donner(P, t);
+
 /* ---------- Actions de l'organisateur : aucune ne renvoie un secret ---------- */
 const ORGA = {
   lancer(P, m, a, t) {
@@ -187,6 +197,7 @@ const ORGA = {
       const attendus = Number.isInteger(a.attendus) ? Math.min(Math.max(0, a.attendus), P.histoire.personnages.length - js.length) : 0;
       amnesie.lancer(P, js, roles, attendus, t, a.scenes === true);
     } else js.forEach((x, i) => incarner(x, roles[i]));
+    cartes.preparer(P, a.sansCartes, t);
     P.etape = 'jeu';
     noter(P, t, 'La partie commence.');
   },
@@ -215,6 +226,17 @@ const ORGA = {
     exiger(Number.isInteger(a.i) && a.i >= 0 && a.i < P.histoire.indices.length, 'Enveloppe inconnue.');
     P.enveloppes[a.i] = !!a.on;
   },
+  /** Sans cartes : en donne une tout de suite. La réponse ne dit pas à qui. */
+  carte(P, m, a, t) {
+    exiger(P.cartes && P.etape === 'jeu', 'Cette partie se joue avec des cartes à cacher.');
+    exiger(!P.ouvert, 'Le dénouement est ouvert.'); exiger(!amnesie.entracte(P), "C'est l'entracte. Attends la prochaine scène.");
+    exiger(donner(P, t), "Il n'y a plus de carte à donner.");
+    return "Quelqu'un a trouvé une carte";
+  },
+  suspendre(P, m, a, t) {
+    exiger(P.cartes && P.etape === 'jeu', 'Cette partie se joue avec des cartes à cacher.');
+    cartes.suspendre(P, a.on, amnesie.ici(P, t));
+  },
   reveler(P, m, a, t) {
     exiger(P.etape === 'jeu', "La partie n'est pas lancée.");
     const l = P.histoire.indices.filter(i => !estPartage(P, i.mot)); exiger(l.length, 'Tous les indices sont déjà révélés.');
@@ -235,7 +257,7 @@ export function agir(P, id, a, t = Date.now()) {
   const m = membre(P, id) ?? refuser('Tu ne fais plus partie de cette partie.');
   exiger(P.etape !== 'abandon', 'Cette partie a été abandonnée.');
   const type = String(a?.type);
-  const orga = estAmnesie(P) ? { ...ORGA, ...amnesie.ORGA } : ORGA, joueur = estAmnesie(P) ? amnesie.JOUEUR : JOUEUR;
+  const orga = estAmnesie(P) ? { ...ORGA, ...amnesie.ORGA } : ORGA, joueur = { ...(estAmnesie(P) ? amnesie.JOUEUR : JOUEUR), ...(P.cartes ? cartes.JOUEUR : {}) };
   let r;
   if (Object.hasOwn(orga, type)) { exiger(m.orga, "Réservé à l'organisateur."); r = orga[type](P, m, a, t); }
   else if (Object.hasOwn(joueur, type)) { exiger(m.perso, "La partie n'est pas lancée."); r = joueur[type](P, m, a, t); }
@@ -256,7 +278,7 @@ export function vue(P, id, { t = Date.now(), enLigne = new Set(), portrait = () 
     return { ...v, min: noyau, max: H.personnages.length,
       salle: P.membres.map(x => ({ id: x.id, nom: x.nom, orga: x.orga, joue: x.joue, enLigne: x.fictif || enLigne.has(x.id) })) };
 
-  if (estAmnesie(P)) return amnesie.completerVue(P, m, v, { t, enLigne });
+  if (estAmnesie(P)) return cartes.completerVue(P, m, amnesie.completerVue(P, m, v, { t, enLigne }), amnesie.ici(P, t));
 
   const js = table(P), cast = persos(P);
   v.consigne = H.consigne; v.depot = H.depot; v.questions = H.questions;
@@ -293,5 +315,5 @@ export function vue(P, id, { t = Date.now(), enLigne = new Set(), portrait = () 
       scores: js.map(x => ({ id: x.perso, n: score(P, x, t) })).sort((a, b) => b.n - a.n).slice(0, 3),
       trahisons: js.flatMap(x => Object.keys(x.allies).filter(a => x.allies[a] === 2).map(a => ({ de: x.perso, a }))) };
   }
-  return v;
+  return cartes.completerVue(P, m, v, t);
 }

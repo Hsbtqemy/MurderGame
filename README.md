@@ -12,8 +12,8 @@ npm run verifier -- scenarios/belvedere
 
 ## Jouer
 
-1. L'organisateur crée la partie, imprime les cartes et les cache.
-2. Les autres ouvrent le lien et entrent leur prénom.
+1. L'organisateur crée la partie, imprime les cartes et les cache. Sans imprimante, il choisit « Sans cartes » dans « Indices » avant de lancer : l'app confie alors chaque carte à un joueur, au rythme choisi. Une carte gardée secrète finit par arriver aussi chez quelqu'un d'autre. « Organiser » permet d'en donner une tout de suite, ou de mettre la distribution en pause. Elle s'arrête seule quand aucun téléphone n'est connecté.
+2. Les autres ouvrent le lien et entrent leur prénom. Un guide des règles s'affiche au lancement, ou dès la salle d'attente avec « Comment on joue ». L'organisateur a le sien, « Préparer la soirée ». Les textes sont dans `public/guide.js`.
 3. L'organisateur lance. Chacun découvre son personnage, attribué au hasard.
 4. Un retardataire peut rejoindre ensuite, tant qu'il reste un personnage libre. En mode amnésie, indique avant de lancer combien de retardataires tu attends : leurs noms sont alors dans la liste des invités dès le début. Au-delà, ouvre une place depuis « Organiser », « Inviter un retardataire ». Un nom peut alors s'ajouter à la liste, et la table le verra.
 

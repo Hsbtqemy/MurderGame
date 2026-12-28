@@ -113,3 +113,4 @@ details{border-top:1px solid #7d3143}summary{min-height:48px;padding:12px 0;font
 .pin{-webkit-text-security:disc;letter-spacing:.3em}.secours{background:none;color:var(--soft);font-weight:500;font-size:14px;padding:4px 0;text-decoration:underline;text-align:left}
 .pick small{font-size:13px;opacity:.85;margin-top:2px}
 #web button>span:last-child,.faces button>span:last-child{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#web{margin-top:12px}
+.onglets{margin:0 0 16px}.onglets div{padding:10px 0;border-top:1px solid var(--lift)}.onglets dt{font-weight:600}.onglets dd{margin:0;color:var(--soft)}

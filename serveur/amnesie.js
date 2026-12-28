@@ -11,8 +11,8 @@ const attente = ms => ms > MIN ? `${Math.ceil(ms / MIN)} min` : `${Math.ceil(ms 
 
 /* ---------- Soirée en scènes ----------
    P.scenes n'existe que si l'organisateur a choisi ce déroulé. Pendant un entracte, l'heure du jeu s'arrête : toutes les attentes se figent. */
-const entracte = P => !!P.scenes && !P.scenes.active;
-const ici = (P, t) => entracte(P) ? Math.min(t, P.scenes.depuis) : t;
+export const entracte = P => !!P.scenes && !P.scenes.active;
+export const ici = (P, t) => entracte(P) ? Math.min(t, P.scenes.depuis) : t;
 const horsEntracte = P => exiger(!entracte(P), "C'est l'entracte. Attends la prochaine scène.");
 
 /** « L'Étoiles » et « etoile » sont le même mot. */
@@ -413,6 +413,7 @@ export const ORGA = {
     if (a.on) {
       // Les attentes reprennent là où elles s'étaient arrêtées.
       for (const x of table(P)) for (const c of ['saisieApres', 'nomApres', 'faceApres', 'lettreApres']) if (x[c] > s.depuis) x[c] += t - s.depuis;
+      if (P.cartes) P.cartes.prochaine += t - s.depuis;
       s.n++;
     }
     s.active = a.on; s.depuis = t;
