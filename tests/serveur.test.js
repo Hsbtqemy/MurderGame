@@ -96,7 +96,7 @@ test('une histoire scellée livrée avec le jeu apparaît seule, la plus récent
   assert.equal(await question(), 'encore');
   // Une autre clé, puis un fichier abîmé : la page le dit, sans rien montrer du contenu.
   fs.rmSync(installees, { recursive: true }); poser(livrees, version('x', 500, nouvelleCle())); l = await liste();
-  assert.deepEqual(l, { cle: true, fermees: [{ nom: 'secret', cle: true }], scenarios: [] }); assert.match(dits.join(), /autre clé/);
+  assert.deepEqual(l, { cle: true, pin: false, fermees: [{ nom: 'secret', cle: true }], scenarios: [] }); assert.match(dits.join(), /autre clé/);
   const casse = JSON.parse(version('x', 500)); casse.contenu = casse.contenu.slice(0, -8) + 'AAAAAAAA'; poser(livrees, JSON.stringify(casse)); assert.deepEqual((await liste()).fermees, [{ nom: 'secret', cle: false }]);
 });
 

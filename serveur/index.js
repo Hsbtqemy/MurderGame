@@ -8,6 +8,7 @@ import { chargerScenarios, lireScelle, verites } from './scenario.js';
 import { Stockage, CODE } from './stockage.js';
 import * as jeu from './partie.js';
 import { cleDuServeur } from './sceau.js';
+import { Organisateur } from './organisateur.js';
 
 const RACINE = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', woff2: 'font/woff2',
@@ -62,7 +63,12 @@ export function demarrer({ port = 3000, hote = '127.0.0.1', livrees = path.join(
   };
 
   /* ---------- Requêtes ---------- */
-  const ip = req => req.headers['x-real-ip'] || req.socket.remoteAddress;
+  // En IPv6, une seule connexion dispose de tout un bloc /64 : on compte par bloc.
+  const ip = req => {
+    const a = String(req.headers['x-real-ip'] || req.socket.remoteAddress).toLowerCase(); if (!a.includes(':') || a.startsWith('::ffff:')) return a;
+    const [g, d] = a.split('::'), debut = g ? g.split(':') : [], suite = d ? d.split(':') : [];
+    return (d === undefined ? debut : [...debut, ...Array(Math.max(0, 8 - debut.length - suite.length)).fill('0'), ...suite]).slice(0, 4).map(x => x.replace(/^0+(?=.)/, '')).join(':');
+  };
   const cookies = req => Object.fromEntries((req.headers.cookie ?? '').split(';').map(c => c.trim().split('=')).filter(c => c.length === 2));
   const json = (res, code, v, entetes = {}) => { res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...entetes }); res.end(JSON.stringify(v)); };
   const corps = (req, max = 100_000) => new Promise((ok, non) => {
@@ -73,7 +79,8 @@ export function demarrer({ port = 3000, hote = '127.0.0.1', livrees = path.join(
     req.on('error', non);
   });
   const jeton = () => randomBytes(24).toString('base64url');
-  const poser = (req, code, j) => ({ 'Set-Cookie': `mg_${code}=${j}; Path=/; HttpOnly; SameSite=Lax; Max-Age=31536000${req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : ''}` });
+  const cookie = (req, nom, j) => `${nom}=${j}; Path=/; HttpOnly; SameSite=Lax; Max-Age=31536000${req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : ''}`;
+  const poser = (req, code, j, autres = []) => ({ 'Set-Cookie': [cookie(req, `mg_${code}`, j), ...autres] });
   const partie = code => stock.lire(code) ?? (() => { throw new Http(404, 'Aucune partie avec ce code.'); })();
   const quiEst = (req, P, url) => {
     const j = cookies(req)[`mg_${P.code}`], h = j && empreinte(j), m = h && P.membres.find(m => m.jeton === h);
@@ -85,37 +92,45 @@ export function demarrer({ port = 3000, hote = '127.0.0.1', livrees = path.join(
     if (!P.essai || !m.orga || !autre?.fictif) throw new Http(403, 'Accès refusé.');
     return autre;
   };
-  const verifierCle = a => { if (cleOrga && empreinte(String(a.cle ?? '')) !== empreinte(cleOrga)) throw new Http(403, "Ce n'est pas la clé d'organisateur."); };
+  const organisateur = new Organisateur(donnees, cleOrga);
+  /** PIN ou clé. Refuse, ou renvoie le cookie qui fera reconnaître ce téléphone. */
+  const verifierOrga = (req, a, refus) => {
+    const r = organisateur.verifier(a.cle, ip(req), cookies(req).mg_orga), pin = !!organisateur.pin;
+    if (r.bloque === 'adresse') throw new Http(429, `Trop d'erreurs. Réessaie dans ${r.attente} min${pin ? ', ou entre la clé longue' : ''}.`);
+    if (r.bloque) throw new Http(429, `Trop d'erreurs aujourd'hui. ${pin ? 'Utilise un téléphone où tu as déjà entré le PIN, ou la clé longue.' : 'Réessaie demain.'}`);
+    if (!r.ok) throw new Http(403, refus ?? (pin ? "Ce n'est pas le bon PIN." : "Ce n'est pas la clé d'organisateur."));
+    return r.appareil ? [cookie(req, 'mg_orga', r.appareil)] : [];
+  };
   const nouvelId = () => randomBytes(6).toString('hex');
 
   async function api(req, res, url, morceaux) {
     const [, , quoi, code, verbe] = morceaux, get = req.method === 'GET', post = req.method === 'POST';
     // Le corps est lu en premier : ensuite tout est synchrone, deux actions ne peuvent pas se marcher dessus.
     const a = post ? await corps(req, quoi === 'histoires' ? 3_000_000 : undefined) : null;
-    if (quoi === 'scenarios' && get) return json(res, 200, { cle: !!cleOrga, fermees,
+    if (quoi === 'scenarios' && get) return json(res, 200, { cle: organisateur.protege, pin: !!organisateur.pin, fermees,
       scenarios: [...scenarios.values()].map(({ id, histoire: h }) => ({ id, titre: h.titre, min: h.personnages.filter(p => p.indispensable).length, max: h.personnages.length })) });
     if (quoi === 'histoires' && post) {
-      if (!cleOrga) throw new Http(403, "Ce serveur n'a pas de clé d'organisateur : ajoute CLE_ORGA dans .env.");
-      limiter(`histoire ${ip(req)}`, 10, 600_000); verifierCle(a);
+      if (!organisateur.protege) throw new Http(403, "Ce serveur n'a pas de clé d'organisateur : ajoute CLE_ORGA dans .env.");
+      limiter(`histoire ${ip(req)}`, 10, 600_000); const reconnu = verifierOrga(req, a);
       let s; try { s = lireScelle(String(a.contenu ?? ''), sceau.privee); } catch (e) { throw new Http(400, e.message); }
       if (scenarios.get(s.id)?.date > s.date) throw new Http(409, 'Le site a déjà une version plus récente de cette histoire.');
       fs.mkdirSync(installees, { recursive: true });
       const f = path.join(installees, `${s.id}.scelle`); fs.writeFileSync(`${f}.tmp`, String(a.contenu), { mode: 0o600 }); fs.renameSync(`${f}.tmp`, f);
       scenarios.set(s.id, s);
-      return json(res, 201, { titre: s.histoire.titre });
+      return json(res, 201, { titre: s.histoire.titre }, { 'Set-Cookie': reconnu });
     }
     if (quoi !== 'parties') throw new Http(404, 'Introuvable.');
 
     if (!code && post) {
       limiter(`creer ${ip(req)}`, 20, 600_000);
-      verifierCle(a);
+      const reconnu = verifierOrga(req, a);
       const s = scenarios.get(String(a.scenario)); if (!s) throw new Http(400, 'Choisis une histoire.');
       // La vérité est tirée ici. Elle n'est ni affichée, ni journalisée, ni envoyée.
       const possibles = verites(s.histoire), histoire = possibles[randomInt(possibles.length)];
       const P = jeu.creer({ code: stock.codeLibre(randomInt), scenario: s.id, histoire, essai: a.essai }), j = jeton();
       jeu.rejoindre(P, { id: nouvelId(), nom: a.nom, jeton: empreinte(j), orga: true, joue: a.joue !== false });
       enregistrer(P);
-      return json(res, 201, { code: P.code }, poser(req, P.code, j));
+      return json(res, 201, { code: P.code }, poser(req, P.code, j, reconnu));
     }
     if (!code || !CODE.test(code)) throw new Http(404, 'Aucune partie avec ce code.');
     if (!stock.lire(code)) limiter(`code ${ip(req)}`, 30, 60_000);
@@ -123,7 +138,7 @@ export function demarrer({ port = 3000, hote = '127.0.0.1', livrees = path.join(
 
     if (!verbe && get) {
       const s = scenarios.get(P.scenario);
-      return json(res, 200, { code, titre: P.histoire.titre, intro: P.histoire.intro, etape: P.etape, couverture: s?.couverture ? `/images/${s.id}/couverture` : null });
+      return json(res, 200, { code, titre: P.histoire.titre, intro: P.histoire.intro, etape: P.etape, pin: !!organisateur.pin, couverture: s?.couverture ? `/images/${s.id}/couverture` : null });
     }
     if (verbe === 'rejoindre' && post) {
       const j = jeton();
@@ -135,12 +150,15 @@ export function demarrer({ port = 3000, hote = '127.0.0.1', livrees = path.join(
     if (verbe === 'acces' && post) {
       const cle = String(a.cle ?? '').trim();
       limiter(`acces ${ip(req)}`, 10, 60_000);
-      // La clé d'organisateur rend sa place à un organisateur qui a perdu son téléphone.
-      const m = cleOrga && cle === cleOrga ? P.membres.find(m => m.orga) : jeu.membreDuCode(P, cle);
-      if (!m) throw new Http(403, "Ce code d'accès n'est pas valable.");
+      // Le PIN ou la clé rend sa place à un organisateur qui a perdu son téléphone. Le code d'un joueur passe d'abord : il n'est pas concerné par les blocages.
+      let m = jeu.membreDuCode(P, cle), reconnu = [];
+      if (!m) {
+        if (!cle || !organisateur.protege) throw new Http(403, "Ce code d'accès n'est pas valable.");
+        reconnu = verifierOrga(req, a, "Ce code d'accès n'est pas valable."); m = P.membres.find(m => m.orga);
+      }
       const j = jeton(); jeu.reprendre(P, m, empreinte(j)); enregistrer(P);
       for (const c of flux.get(code) ?? []) if (c.id === m.id) exclure(code, c);
-      json(res, 200, { code }, poser(req, code, j)); return diffuser(P);
+      json(res, 200, { code }, poser(req, code, j, reconnu)); return diffuser(P);
     }
     const m = quiEst(req, P, url);
     if (verbe === 'etat' && get) return json(res, 200, { etat: voir(P, m.id), carnet: m.carnet ?? null, version: m.carnetVersion ?? 0 });
@@ -218,7 +236,7 @@ export function demarrer({ port = 3000, hote = '127.0.0.1', livrees = path.join(
   // Un battement régulier garde la connexion ouverte et permet au téléphone de voir qu'elle est morte.
   const pouls = setInterval(() => { for (const s of flux.values()) for (const c of s) c.res.write('event: pouls\ndata: {}\n\n'); }, 20_000);
   const menage = setInterval(() => {
-    const t = Date.now(); for (const [k, e] of essais) if (e.fin < t) essais.delete(k);
+    const t = Date.now(); for (const [k, e] of essais) if (e.fin < t) essais.delete(k); organisateur.menage(t);
     stock.liberer(code => flux.has(code));
   }, 600_000);
   const arreter = () => new Promise(ok => { clearInterval(pouls); clearInterval(menage); presence.forEach(clearTimeout); serveur.close(ok); serveur.closeAllConnections(); });
@@ -229,6 +247,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process
   const { PORT, HOTE, DONNEES, CLE_ORGA } = process.env;
   const s = await demarrer({ port: +(PORT || 3000), hote: HOTE || '127.0.0.1', ...(DONNEES ? { donnees: DONNEES } : {}), cleOrga: CLE_ORGA || '' });
   console.log(`Jeu prêt sur le port ${s.port}, ${s.scenarios.size} histoire(s).`);
-  if (!CLE_ORGA) console.warn('CLE_ORGA est vide : toute personne qui a l\'adresse peut créer une partie.');
+  if (!CLE_ORGA && !fs.existsSync(path.join(DONNEES || path.join(RACINE, 'donnees'), 'pin.json'))) console.warn('CLE_ORGA est vide : toute personne qui a l\'adresse peut créer une partie.');
   for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => s.arreter().then(() => process.exit(0)));
 }
