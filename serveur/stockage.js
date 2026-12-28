@@ -24,7 +24,8 @@ export class Stockage {
   }
   ecrire(P) {
     const f = this.fichier(P.code), tmp = `${f}.tmp`, fd = fs.openSync(tmp, 'w', 0o600);
-    try { fs.writeSync(fd, JSON.stringify(P)); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+    // writeFileSync insiste jusqu'au dernier octet, ou échoue : l'ancienne version reste alors en place.
+    try { fs.writeFileSync(fd, JSON.stringify(P)); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
     fs.renameSync(tmp, f);
     this.memoire.set(P.code, P);
   }

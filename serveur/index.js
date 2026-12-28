@@ -41,18 +41,19 @@ export function demarrer({ port = 3000, hote = '127.0.0.1', livrees = path.join(
   const exclure = (code, c) => { flux.get(code)?.delete(c); c.res.end('event: exclu\ndata: {}\n\n'); };
   const diffuser = P => {
     const ligne = enLigne(P.code);
-    for (const c of flux.get(P.code) ?? []) {
+    // Un téléphone dont la vue échoue ne doit priver personne d'autre de la partie.
+    for (const c of [...flux.get(P.code) ?? []]) try {
       const v = voir(P, c.id, ligne);
       if (!v) { exclure(P.code, c); continue; }
       const s = JSON.stringify(v);
       if (s !== c.dernier) { c.dernier = s; c.res.write(`data: ${s}\n\n`); }
-    }
+    } catch (e) { console.error(e); }
   };
   // Les téléphones se mettent en veille sans arrêt : on attend un peu avant de signaler une connexion ou un départ.
   const presence = new Map();
   const signalerPresence = code => {
     if (presence.has(code)) return;
-    presence.set(code, setTimeout(() => { presence.delete(code); const P = stock.lire(code); if (P) diffuser(P); }, 1500));
+    presence.set(code, setTimeout(() => { presence.delete(code); try { const P = stock.lire(code); if (P) diffuser(P); } catch (e) { console.error(e); } }, 1500));
   };
   const enregistrer = P => {
     P.rev++;
@@ -142,13 +143,14 @@ export function demarrer({ port = 3000, hote = '127.0.0.1', livrees = path.join(
       json(res, 200, { code }, poser(req, code, j)); return diffuser(P);
     }
     const m = quiEst(req, P, url);
-    if (verbe === 'etat' && get) return json(res, 200, { etat: voir(P, m.id), carnet: m.carnet ?? null });
+    if (verbe === 'etat' && get) return json(res, 200, { etat: voir(P, m.id), carnet: m.carnet ?? null, version: m.carnetVersion ?? 0 });
     if (verbe === 'flux' && get) {
+      const premier = JSON.stringify(voir(P, m.id));
       res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no' });
-      const c = { res, id: m.id, dernier: '' };
+      const c = { res, id: m.id, dernier: premier };
       if (!flux.has(code)) flux.set(code, new Set());
       flux.get(code).add(c);
-      c.dernier = JSON.stringify(voir(P, m.id)); res.write(`retry: 3000\ndata: ${c.dernier}\n\n`);
+      res.write(`retry: 3000\ndata: ${c.dernier}\n\n`);
       signalerPresence(code);
       res.on('close', () => { flux.get(code)?.delete(c); if (!flux.get(code)?.size) flux.delete(code); signalerPresence(code); });
       return;
@@ -162,8 +164,9 @@ export function demarrer({ port = 3000, hote = '127.0.0.1', livrees = path.join(
         enregistrer(P); json(res, 200, { etat: voir(P, m.id) }); return diffuser(P);
       }
       const r = jeu.agir(P, m.id, a);
+      if (r.perime) return json(res, 200, r);
       enregistrer(P);
-      if (a.type === 'carnet') return json(res, 200, {});
+      if (a.type === 'carnet') return json(res, 200, r);
       json(res, 200, { ...r, etat: voir(P, m.id) });
       return diffuser(P);
     }
@@ -203,7 +206,11 @@ export function demarrer({ port = 3000, hote = '127.0.0.1', livrees = path.join(
       res.end(p.corps);
     } catch (e) {
       const code = e instanceof jeu.Refus ? 409 : e instanceof Http ? e.code : 500;
-      if (code === 500) console.error(e);
+      if (code === 500) {
+        console.error(e);
+        // Une action interrompue a pu modifier la partie à moitié : on repart de la version enregistrée.
+        const p = req.url.split('/'); if (p[1] === 'api' && p[2] === 'parties' && p[3]) stock.memoire.delete(p[3].split('?')[0]);
+      }
       if (!res.headersSent) json(res, code, { erreur: code === 500 ? 'Le serveur a eu un problème. Réessaie.' : e.message }); else res.end();
     }
   });

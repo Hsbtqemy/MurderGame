@@ -15,5 +15,9 @@ export function melanger(l) {
 export function carnet(m, a) {
   exiger(a.carnet && typeof a.carnet === 'object' && !Array.isArray(a.carnet), 'Carnet illisible.');
   exiger(JSON.stringify(a.carnet).length <= 60_000, 'Ton carnet est plein.');
-  m.carnet = a.carnet;
+  // Deux onglets ou deux téléphones : une version périmée n'écrase rien, l'appelant fusionne puis renvoie.
+  const v = m.carnetVersion ?? 0;
+  if (a.version !== undefined && a.version !== v) return { perime: true, version: v, carnet: m.carnet ?? {} };
+  m.carnet = a.carnet; m.carnetVersion = v + 1;
+  return { version: v + 1 };
 }

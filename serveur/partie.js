@@ -63,7 +63,8 @@ const allier = (P, m, autre) => {
 };
 
 export function nettoyerNom(v) {
-  const n = String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, 20);
+  // Les caractères invisibles permettraient de prendre le prénom d'un autre.
+  const n = String(v ?? '').replace(/\s+/g, ' ').replace(/[\p{Cc}\p{Cf}]/gu, '').trim().slice(0, 20);
   exiger(n, 'Écris ton prénom.');
   return n;
 }
@@ -74,6 +75,7 @@ export function rejoindre(P, { id, nom, jeton = null, orga = false, joue = true,
   exiger(!P.membres.some(m => normaliser(m.nom) === normaliser(nom)), "Ce prénom est déjà pris. Si c'est toi, demande un code d'accès à l'organisateur.");
   exiger(!P.ouvert, 'Cette partie est terminée.');
   exiger(!joue || joueurs(P).length < P.histoire.personnages.length, 'La partie est complète.');
+  if (joue && P.etape === 'jeu' && estAmnesie(P)) exiger(amnesie.placesLibres(P) > 0, "Toutes les places prévues sont prises. Demande à l'organisateur d'en ouvrir une.");
   const m = { id, nom, jeton, orga, joue, fictif, perso: null };
   P.membres.push(m);
   if (joue && P.etape === 'jeu' && estAmnesie(P)) amnesie.arriver(P, m, t);
@@ -163,15 +165,14 @@ const JOUEUR = {
   trahir(P, m, a) { exiger(m.allies[tenu(P, a.qui).perso] === 1, "Vous n'êtes pas alliés."); m.allies[a.qui] = 2; },
   pause(P, m, a, t) { pause(P, m, !!a.on, t); },
   resumeLu(P, m) { m.resume = null; },
-  carnet(P, m, a) {
-    carnet(m, a);
-  },
+  carnet: (P, m, a) => carnet(m, a),
   accuser(P, m, a, t) {
     const x = tenu(P, a.qui);
     exiger(x !== m, 'Tu ne peux pas t\'accuser.');
     exiger(!(P.ouvert && (m.accuse || P.pourTous)), 'Le dénouement est ouvert, ton accusation ne change plus.');
+    const pourquoi = String(a.pourquoi ?? '').slice(0, 1000);
     if (!m.accuse) noter(P, t, `${nomDe(P, m.perso)} a scellé son accusation.`, m.perso);
-    m.accuse = x.perso; m.pourquoi = String(a.pourquoi ?? '').slice(0, 1000);
+    m.accuse = x.perso; m.pourquoi = pourquoi;
   },
 };
 
@@ -233,6 +234,7 @@ export function agir(P, id, a, t = Date.now()) {
   if (Object.hasOwn(orga, type)) { exiger(m.orga, "Réservé à l'organisateur."); r = orga[type](P, m, a, t); }
   else if (Object.hasOwn(joueur, type)) { exiger(m.perso, "La partie n'est pas lancée."); r = joueur[type](P, m, a, t); }
   else refuser('Action inconnue.');
+  if (estAmnesie(P) && P.etape === 'jeu') amnesie.retenirSouvenirs(P);
   return typeof r === 'string' ? { msg: r } : r ?? {};
 }
 

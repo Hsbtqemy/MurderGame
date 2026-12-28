@@ -1,5 +1,5 @@
 // Écrans propres au mode amnésie. Tout ce qui est commun (carnet, indices, dénouement) reste dans app.js.
-export function amnesie({ E, K, choix, cles, esc, s, nom, face, autres, avis, chk, erreur, journal, dossier, confirmer, hd, heure, fin, urgence, P }) {
+export function amnesie({ E, K, choix, choixMort, choixCorbeau, cles, esc, s, nom, face, autres, avis, chk, erreur, journal, dossier, confirmer, hd, heure, retardataire, fin, urgence, P }) {
   const HORS = 'Je ne suis pas sur la liste';
   const entracte = () => !!E().scene && !E().scene.active;
   // Pendant l'entracte, les attentes sont figées à leur valeur de réception.
@@ -127,14 +127,14 @@ export function amnesie({ E, K, choix, cles, esc, s, nom, face, autres, avis, ch
       const m = E().moi, c = choix() ?? m.accuse;
       return `<h1 style="margin:24px 0 8px">${esc(E().question)}</h1>${E().ouvert ? '<p class="stat">Accuse pour lire le dénouement</p>' : ''}
       <div class="pick" role="group" aria-label="Suspects">${autres().map(p => `<button data-acc="${p.id}" aria-pressed="${c === p.id}">${face(p.id)}${esc(p.nom)}</button>`).join('')}</div>${dossier(c)}
-      <label for="i-mort">Qui est mort ?</label><select id="i-mort" data-garde style="margin-bottom:12px"><option value="">Je ne sais pas</option>${options(E().liste, m.accuseMort)}</select>
-      ${E().avecCorbeau ? `<label for="i-corbeau">Qui est le corbeau ?</label><select id="i-corbeau" data-garde style="margin-bottom:12px"><option value="">Je ne sais pas</option>${autres().map(p => `<option value="${p.id}" ${m.accuseCorbeau === p.id ? 'selected' : ''}>${esc(p.nom)}</option>`).join('')}</select>` : ''}
+      <label for="i-mort">Qui est mort ?</label><select id="i-mort" data-garde style="margin-bottom:12px"><option value="">Je ne sais pas</option>${options(E().liste, choixMort() ?? m.accuseMort)}</select>
+      ${E().avecCorbeau ? `<label for="i-corbeau">Qui est le corbeau ?</label><select id="i-corbeau" data-garde style="margin-bottom:12px"><option value="">Je ne sais pas</option>${autres().map(p => `<option value="${p.id}" ${(choixCorbeau() ?? m.accuseCorbeau) === p.id ? 'selected' : ''}>${esc(p.nom)}</option>`).join('')}</select>` : ''}
       <label for="i-why">Ce qui t'a convaincu</label><textarea id="i-why" rows="3">${esc(K().why)}</textarea>${erreur()}
       <button class="go" id="b-seal">${m.accuse ? 'Modifier mon accusation' : 'Sceller mon accusation'}</button>${m.accuse ? `<p style="margin-top:14px">Accusation scellée : <b>${nom(m.accuse)}</b></p>` : ''}`;
     },
     orga: () => {
       const e = E(), o = e.orga;
-      return `<h1 style="margin:24px 0 8px">Organisation</h1><p class="soft">Code ${e.code}</p><button class="ice" id="b-inviter" style="width:100%">Inviter un retardataire</button>${erreur()}
+      return `<h1 style="margin:24px 0 8px">Organisation</h1>${retardataire()}${erreur()}
       ${e.scene ? `<h2>${e.scene.active ? `Scène ${e.scene.n}` : 'Entracte'}</h2><p class="stat">Depuis ${heure(e.scene.depuis)}</p><button class="go" id="b-scene">${e.scene.active ? 'Terminer la scène' : `Lancer la scène ${e.scene.n + 1}`}</button>` : ''}
       ${e.tours.active ? `<h2>Se dévoiler, tour ${e.tours.n} sur 3</h2><button class="go" id="b-tour">Terminer le tour</button>` : o.tour ? `<h2>Se dévoiler, tour ${o.tour.n} sur 3</h2>${o.tour.possible ? '<p>Choisis un moment calme, avec toute la table.</p><button class="go" id="b-tour">Lancer le tour</button>' : `<p>Possible ${['à la moitié des cartes au dossier commun', 'aux trois quarts des cartes au dossier commun', 'quand toutes les cartes sont au dossier commun, ou dès la première accusation'][o.tour.n - 1]}.</p>`}` : ''}
       <h2>Les joueurs</h2>${o.membres.filter(m => m.joue || m.id !== e.toi.id).map(m => `<div class="pers">${P(m.id) ? face(m.id) : '<span class="face"></span>'}<div><h3>${esc(m.nom)}</h3><p>${m.etat}${m.accuse ? ', a accusé' : ''}${m.enLigne ? '' : ', déconnecté'}</p></div>

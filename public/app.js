@@ -1,20 +1,24 @@
 // Interface d'un joueur. E = ce que le serveur nous envoie (jamais les secrets des autres), K = le carnet, qui n'appartient qu'à nous.
 import { amnesie } from './amnesie.js';
+import { qr } from './qr.js';
 const $ = q => document.querySelector(q);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const s = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`;
 const CODE = location.pathname.match(/^\/p\/([^/]+)$/)?.[1]?.toUpperCase() ?? null;
 const COMME = new URLSearchParams(location.search).get('comme');
 
+/** « Cacher » survit à un rechargement : sinon, il suffirait de recharger pour lire la fiche d'un autre. */
+function cacheGarde(on) { try { if (on === undefined) return sessionStorage.getItem('mg-cache') === '1'; sessionStorage.setItem('mg-cache', on ? '1' : ''); } catch {} return !!on; }
+
 /* ---------- État local ---------- */
 let E = null, K = null, accueil = null, infos = null, ecran = CODE ? 'charge' : 'accueil';
 let tab = 'moi', sub = 'ind', view = 'gens', from = null, to = null, open1 = null, comp = false, help = null, pick = null;
-let wiz = null, decouverte = false, cache = false, msg = '', sur = null, horsLigne = false, finMot = 0, cles = {}, creer = false, installer = false;
+let wiz = null, decouverte = false, cache = cacheGarde(), msg = '', sur = null, horsLigne = false, finMot = 0, cles = {}, creer = false, installer = false;
 
 const KINDS = ['Entendu', 'Vu', 'Doute', 'Preuve'], TAGS = ['A menti', 'A un mobile', 'A un alibi', 'Cache quelque chose', 'Se contredit', 'Coopère'];
 const LINKS = { protege: ['protège', '#a8d5e2'], veut: ['en veut à', '#ff7657'], ment: ['ment à', '#ffd9a8'], allie: ['est de mèche avec', '#f1f6f7'] };
 const blank = () => ({ x: '', k: 'Entendu', who: [], q: '', c: '' });
-const carnetVide = () => ({ notes: [], ans: {}, links: [], tags: {}, mark: {}, goal: {}, wrong: {}, noms: {}, marges: {}, scene: '', tour: 0, annonces: 0, why: '', draft: blank() });
+const carnetVide = () => ({ notes: [], ans: {}, links: [], tags: {}, mark: {}, goal: {}, wrong: {}, noms: {}, marges: {}, scene: '', tour: 0, annonces: 0, fin: 0, why: '', draft: blank() });
 const RULES = {
   devoiler: "Chacun annonce le nom de son choix, vrai ou faux. L'app ne corrige personne. La table peut poser une question.",
   corbeau: "N'importe qui peut être le corbeau, même le coupable. Ses menaces ne prouvent rien.",
@@ -31,10 +35,11 @@ const RULES = {
 /* ---------- Réseau ---------- */
 const adresse = v => `/api/parties/${CODE}${v ? '/' + v : ''}${COMME ? `?comme=${encodeURIComponent(COMME)}` : ''}`;
 async function requete(url, corps, options = {}) {
-  let r;
-  try { r = await fetch(url, corps ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corps), ...options } : { cache: 'no-store' }); }
-  catch { throw Object.assign(new Error('Pas de réseau. Réessaie.'), { code: 0 }); }
-  const v = await r.json().catch(() => ({ erreur: 'Le serveur ne répond pas. Réessaie.' }));
+  let r; const { delai = 9000, ...reste } = options, coupe = new AbortController(), fin = setTimeout(() => coupe.abort(), delai); options = { ...reste, signal: coupe.signal };
+  try { r = await fetch(url, corps ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corps), ...options } : { cache: 'no-store', signal: coupe.signal }); }
+  catch { clearTimeout(fin); throw Object.assign(new Error('Pas de réseau. Réessaie.'), { code: 0 }); }
+  const v = await r.json().catch(() => ({ erreur: 'Le serveur ne répond pas. Réessaie.' })); clearTimeout(fin);
+  if (coupe.signal.aborted) throw Object.assign(new Error('Pas de réseau. Réessaie.'), { code: 0 });
   if (!r.ok) throw Object.assign(new Error(v.erreur), { code: r.status });
   return v;
 }
@@ -70,7 +75,7 @@ async function agir(type, donnees = {}) {
 async function charger() {
   try {
     const r = await requete(adresse('etat'));
-    if (!K) ouvrirCarnet(r.carnet, r.etat.toi.id);
+    if (!K) ouvrirCarnet(r.carnet, r.version, r.etat.toi.id);
     recevoir(r.etat); horsLigne = false; pousse();
     if (!source || source.readyState === 2) ecouter();
   } catch (e) {
@@ -80,8 +85,8 @@ async function charger() {
   }
 }
 async function perdu() {
-  source?.close(); source = null; E = null; K = null; wiz = null; decouverte = false;
-  try { infos = await requete(adresse('')); ecran = 'rejoindre'; } catch (e) { if (e.code === 404) ecran = 'absente'; else msg = e.message; }
+  source?.close(); source = null; ecran = 'charge'; E = null; K = null; wiz = null; decouverte = false; draw(1);
+  try { infos = await requete(adresse('')); ecran = 'rejoindre'; } catch (e) { if (e.code === 404) ecran = 'absente'; else setTimeout(() => { if (ecran === 'charge') perdu(); }, 4000); }
   draw(1);
 }
 
@@ -102,26 +107,50 @@ document.addEventListener('visibilitychange', () => {
 });
 
 /* ---------- Carnet : enregistré sur le téléphone tout de suite, puis sur le serveur ---------- */
-let carnetSale = false, minuteur = 0;
+// carnetBase : la dernière version que ce téléphone et le serveur ont eue en commun. Elle permet de fusionner deux carnets modifiés chacun de leur côté.
+let carnetSale = false, minuteur = 0, carnetBase = {}, carnetVersion = 0, envoi = null;
+const copie = v => JSON.parse(JSON.stringify(v ?? null)), egal = (a, b) => JSON.stringify(a) === JSON.stringify(b), estObjet = v => !!v && typeof v === 'object' && !Array.isArray(v);
+/** Fusionne ce qui a changé ici et ailleurs depuis la base. Ce qu'un des deux a effacé reste effacé. */
+function fusion(base, ici, la) {
+  if (la === undefined || egal(la, base)) return ici;
+  if (ici === undefined || egal(ici, base)) return la;
+  if (Array.isArray(ici) && Array.isArray(la)) {
+    const cle = x => String(x?.id ?? JSON.stringify(x)), par = l => new Map((Array.isArray(l) ? l : []).map(x => [cle(x), x])), b = par(base), i = par(ici), l = par(la);
+    return [...new Set([...l.keys(), ...i.keys()])].filter(k => (i.has(k) && l.has(k)) || !b.has(k)).map(k => !i.has(k) ? l.get(k) : !l.has(k) || !egal(i.get(k), b.get(k)) ? i.get(k) : l.get(k));
+  }
+  if (estObjet(ici) && estObjet(la)) return Object.fromEntries([...new Set([...Object.keys(la), ...Object.keys(ici)])].map(k => [k, k === 'draft' ? (egal(ici[k], base?.[k]) ? la[k] : ici[k]) : fusion(base?.[k], ici[k], la[k])]));
+  return ici;
+}
 const cleCarnet = () => `mg-carnet-${CODE}-${E?.toi.id ?? COMME ?? ''}`;
-function ouvrirCarnet(distant, id) {
+function ouvrirCarnet(distant, version, id) {
   let local = null;
   try { local = JSON.parse(localStorage.getItem(`mg-carnet-${CODE}-${id}`)); } catch {}
-  K = { ...carnetVide(), ...(local ?? distant ?? {}) };
+  // Avant les versions, le téléphone gardait le carnet seul, sans sa base.
+  if (local && !local.carnet) local = { carnet: local, base: {} };
+  K = { ...carnetVide(), ...(local ? fusion(local.base, local.carnet, distant ?? {}) : distant ?? {}) }; carnetBase = copie(distant ?? {}); carnetVersion = version;
   carnetSale = !!local; if (local) setTimeout(envoyerCarnet, 500);
 }
 function noterCarnet() {
   carnetSale = true;
-  try { localStorage.setItem(cleCarnet(), JSON.stringify(K)); } catch {}
+  try { localStorage.setItem(cleCarnet(), JSON.stringify({ carnet: K, base: carnetBase })); } catch {}
   clearTimeout(minuteur); minuteur = setTimeout(envoyerCarnet, 900);
 }
 async function envoyerCarnet(depart = false) {
   if (!E?.moi || !K) return;
-  clearTimeout(minuteur); carnetSale = false;
+  // Un seul envoi à la fois, sauf quand la page se ferme.
+  if (envoi && !depart) { clearTimeout(minuteur); minuteur = setTimeout(envoyerCarnet, 900); return; }
+  clearTimeout(minuteur); carnetSale = false; const parti = copie(K), moi = envoi = {};
   try {
-    await requete(adresse('action'), { type: 'carnet', carnet: K }, { keepalive: depart === true });
+    const r = await requete(adresse('action'), { type: 'carnet', carnet: parti, version: carnetVersion }, { keepalive: depart === true });
+    if (!K) return;
+    if (r.perime) {
+      // Un autre onglet ou un autre téléphone a écrit entre-temps.
+      K = { ...carnetVide(), ...fusion(carnetBase, K, r.carnet) }; carnetBase = copie(r.carnet); carnetVersion = r.version; noterCarnet(); return pousse();
+    }
+    carnetBase = parti; carnetVersion = r.version;
     if (!carnetSale) try { localStorage.removeItem(cleCarnet()); } catch {}
   } catch (e) { carnetSale = true; if (e.code === 409) { msg = e.message; pousse(); } }
+  finally { if (envoi === moi) envoi = null; }
 }
 
 /* ---------- Petits morceaux ---------- */
@@ -133,7 +162,10 @@ const heure = t => {
   return n === 0 ? h : n === 1 ? `Hier, ${h}` : `${d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}, ${h}`;
 };
 const hd = (tag, k, t) => `<${tag} class="hd"><span>${esc(t)}</span><button type="button" class="q" data-help="${k}" aria-expanded="${help === k}" aria-label="Règle : ${esc(t)}"><span>?</span></button></${tag}>${help === k ? `<p class="rule">${RULES[k]}</p>` : ''}`;
-const erreur = () => `<p class="err" role="status">${esc(msg)}</p>`;
+/** Un message reste quelques secondes, même si l'action d'un autre redessine l'écran. */
+let reponse = { texte: '', fin: 0 };
+const erreur = () => `<p class="err" role="status">${esc(msg || (Date.now() < reponse.fin ? reponse.texte : ''))}</p>`;
+const oublierReponse = () => { msg = ''; reponse.fin = 0; };
 const chk = (g, i, t, on) => `<li><label class="chk"><input type="checkbox" id="${g}-${i}" data-chk="${g}|${i}" ${on ? 'checked' : ''}><span>${esc(t)}</span></label></li>`;
 const relations = () => autres().filter(p => E.moi.relations[p.id]).map(p => `<div class="pers">${face(p.id)}<div><h3>${esc(p.nom)}</h3><p>${esc(E.moi.relations[p.id])}</p></div></div>`).join('');
 const journal = l => `<ul>${l.map(l => `<li style="padding:6px 0"><span class="stat">${heure(l.t)}</span><br>${esc(l.x)}</li>`).join('')}</ul>`;
@@ -151,6 +183,20 @@ const WIZ = [
   m => `<h1>Ton signe secret</h1><p>${esc(m.signe.signe)}</p><p>Quelqu'un y répond ? Échangez vos mots de passe. Le tien :</p><p class="big">${esc(m.signe.motDePasse)}</p>`,
   () => `<h1>Ton allié</h1><p>Un seul à la fois. Vous partagez vos indices, et chacun peut trahir l'autre en secret.</p>`,
   () => `<h1>${esc(E.consigne)}</h1><p>Cherche les cartes cachées et entre leur mot. Certains indices te rendront la mémoire.</p>`];
+
+/* ---------- Inviter ---------- */
+/** Le lien ne porte que le code : il ne donne aucun droit et ne dit rien de l'histoire. */
+const lien = () => `${location.origin}/p/${E.code}`;
+let lienVisible = false;
+const invitation = () => `${lienVisible ? `<p>${esc(lien())}</p>` : ''}<div class="row">${navigator.share ? '<button class="go" id="b-inviter">Envoyer le lien</button>' : ''}<button class="${navigator.share ? 'line' : 'go'}" id="b-copier">Copier le lien</button></div>`;
+/** En amnésie, chaque place compte dans la liste des invités : au-delà de celles prévues, l'organisateur décide. */
+const place = () => {
+  const o = E.orga; if (!o || !estAmnesie()) return '';
+  if (o.places > 0) return `<p>${s(o.places, 'place')} encore libre${o.places > 1 ? 's' : ''}.</p>`;
+  return o.placeAOuvrir ? `<p>Toutes les places prévues sont prises. Si tu en ouvres une, un nom peut s'ajouter à la liste des invités, sous les yeux de tous.</p><button class="line" id="b-place">${confirmer('place', 'Ouvrir une place', 'Confirmer')}</button>` : '<p>La partie est complète.</p>';
+};
+const retardataire = () => E.ouvert ? '' : `<details id="d-inviter" class="inviter"><summary>Inviter un retardataire</summary><p class="code">${E.code}</p>${invitation()}${code()}${place()}</details>`;
+const code = () => { const q = qr(lien()); return q ? `<div class="scan">${q}<p>À scanner avec l'appareil photo</p></div>` : ''; };
 
 /* ---------- Écrans ---------- */
 const V = {
@@ -173,9 +219,9 @@ const V = {
     <h2>Tu as changé de téléphone ?</h2><form id="f-acces"><label for="i-acces">Code d'accès</label><div class="row"><input type="text" id="i-acces" autocomplete="off"><button class="ice">Reprendre</button></div></form>`,
   salle: () => {
     const n = E.salle.filter(m => m.joue).length;
-    return `<h1 style="margin:24px 0 8px">Salle d'attente</h1><p class="code">${E.code}</p><button class="ice" id="b-inviter" style="width:100%">Inviter</button><p class="stat" style="margin-top:20px">${s(n, 'joueur')}, de ${E.min} à ${E.max}</p>
+    return `<h1 style="margin:24px 0 8px">Salle d'attente</h1>${E.toi.orga ? '<p>Invite les autres avec le lien, le QR code ou ce code.</p>' : ''}<p class="code">${E.code}</p><div class="inviter">${invitation()}${E.toi.orga ? code() : `<details id="d-qr"><summary>QR code</summary>${code()}</details>`}</div><p class="soft">Sans le lien : ${esc(location.host)}, puis le code.</p><p class="stat" style="margin-top:20px">${s(n, 'joueur')}, de ${E.min} à ${E.max}</p>
     <ul>${E.salle.map(m => `<li class="lk"><i class="${m.enLigne ? 'on' : 'off'}"></i><span>${esc(m.nom)}${m.orga ? ' <span class="soft">organise</span>' : ''}${m.enLigne ? '' : ' <span class="soft">déconnecté</span>'}</span>${E.toi.orga && m.id !== E.toi.id ? `<button data-retirer="${m.id}">${confirmer('r' + m.id, 'Retirer', 'Confirmer')}</button>` : ''}</li>`).join('')}</ul>${erreur()}
-    ${E.toi.orga ? `${E.essai && n < E.max ? '<button class="line" id="b-fictif" style="width:100%;margin-bottom:12px">Ajouter un joueur fictif</button>' : ''}${E.mode === 'amnesie' && n < E.max ? `<label for="i-attendus">Retardataires attendus</label><select id="i-attendus" data-garde style="margin-bottom:12px">${Array.from({ length: E.max - n + 1 }, (_, i) => `<option value="${i}">${i || 'Aucun'}</option>`).join('')}</select>` : ''}${E.mode === 'amnesie' ? '<label for="i-deroule">Déroulé</label><select id="i-deroule" data-garde style="margin-bottom:12px"><option value="continu">En continu</option><option value="scenes">En scènes, avec des entractes</option></select>' : ''}<button class="go" id="b-launch" ${n < E.min ? 'disabled' : ''}>Lancer la partie</button><p style="margin-top:12px"><a class="btn" href="/p/${E.code}/cartes" target="_blank">Cartes à imprimer</a></p>` : `<p class="soft">En attente du lancement</p>`}`;
+    ${E.toi.orga ? `${E.essai && n < E.max ? '<button class="line" id="b-fictif" style="width:100%;margin-bottom:12px">Ajouter un joueur fictif</button>' : ''}${E.mode === 'amnesie' && n < E.max ? `<label for="i-attendus">Retardataires attendus</label><p class="soft">Leurs noms seront dans la liste des invités dès le début.</p><select id="i-attendus" data-garde style="margin-bottom:12px">${Array.from({ length: E.max - n + 1 }, (_, i) => `<option value="${i}">${i || 'Aucun'}</option>`).join('')}</select>` : ''}${E.mode === 'amnesie' ? '<label for="i-deroule">Déroulé</label><select id="i-deroule" data-garde style="margin-bottom:12px"><option value="continu">En continu</option><option value="scenes">En scènes, avec des entractes</option></select>' : ''}<button class="go" id="b-launch" ${n < E.min ? 'disabled' : ''}>Lancer la partie</button><p style="margin-top:12px"><a class="btn" href="/p/${E.code}/cartes" target="_blank">Cartes à imprimer</a></p>` : `<p class="soft">En attente du lancement</p>`}`;
   },
   moi: () => {
     const m = E.moi, c = P(m.id);
@@ -239,7 +285,7 @@ const V = {
   },
   orga: () => {
     const o = E.orga;
-    return `<h1 style="margin:24px 0 8px">Organisation</h1><p class="soft">Code ${E.code}</p><button class="ice" id="b-inviter" style="width:100%">Inviter un retardataire</button>
+    return `<h1 style="margin:24px 0 8px">Organisation</h1>${retardataire()}
     <h2>Les joueurs</h2>${o.membres.filter(m => m.perso || m.id !== E.toi.id).map(m => `<div class="pers">${m.perso ? face(m.perso) : '<span class="face"></span>'}<div><h3>${esc(m.nom)}</h3><p>${m.perso ? `${nom(m.perso)}. ` : ''}${m.etat}${m.accuse ? ', a accusé' : ''}${m.enLigne ? '' : ', déconnecté'}</p></div>
       ${m.id === E.toi.id ? '' : `<div class="full row">${m.perso ? `<button style="flex:1" data-abs="${m.id}">${m.pause ? 'De retour' : 'Absent'}</button>` : ''}${E.essai && m.enLigne && m.perso ? `<a class="btn" style="flex:1" href="/p/${E.code}?comme=${m.id}" target="_blank">Son téléphone</a>` : `<button class="line" style="flex:1" data-acces="${m.id}">Nouveau téléphone</button>`}</div>`}${cles[m.id] ? `<div class="full paper"><p>Code d'accès, valable 30 min</p><p class="big">${cles[m.id]}</p></div>` : ''}</div>`).join('')}
     <h2>Enveloppes à cacher</h2><p class="soft">Sans les ouvrir</p><ul>${o.enveloppes.map((on, i) => chk('env', i, `Enveloppe ${i + 1}`, on)).join('')}</ul><a class="btn" href="/p/${E.code}/cartes" target="_blank">Cartes à imprimer</a>
@@ -266,7 +312,7 @@ const urgence = () => {
 
 /* ---------- Carnet ---------- */
 const note = n => `<div class="note"><div class="row"><b>${esc(n.k)}</b><small>${heure(n.t)}</small></div><p>${esc(n.x)}</p>${n.who.length || n.q !== '' || n.c ? `<div class="refs">${n.who.filter(P).map(i => `<span>${face(i)}${prenom(i)}</span>`).join('')}${n.q !== '' ? `<span>${esc(E.questions[n.q])}</span>` : ''}${n.c && indice(n.c) ? `<span>${esc(indice(n.c).titre)}</span>` : ''}</div>` : ''}<div class="row"><button data-edit="${n.id}">Modifier</button><button data-del="${n.id}">${confirmer('n' + n.id, 'Effacer', 'Effacer pour de bon')}</button></div></div>`;
-const { V: VA, WIZ: WIZA, hypothese, annonce } = amnesie({ E: () => E, K: () => K, choix: () => pick, cles: () => cles, esc, s, nom, face, autres, avis, chk, erreur, journal, dossier: i => dossier(i), confirmer, hd, heure, fin: () => V.fin(), urgence: () => urgence(), P });
+const { V: VA, WIZ: WIZA, hypothese, annonce } = amnesie({ E: () => E, K: () => K, choix: () => pick, choixMort: () => pickMort, choixCorbeau: () => pickCorbeau, cles: () => cles, esc, s, nom, face, autres, avis, chk, erreur, journal, dossier: i => dossier(i), confirmer, hd, heure, retardataire, fin: () => V.fin(), urgence: () => urgence(), P });
 /** Au dénouement : le nom annoncé à la table, le nom adopté en secret, le vrai. */
 const identite = x => {
   const dits = E.tours.annonces.filter(a => a.id === x.id).map(a => a.nom ?? 'Hors liste').filter((n, i, l) => n !== l[i - 1]);
@@ -327,7 +373,7 @@ const barre = () => { if (E) { $('#etat').textContent = horsLigne ? 'Reconnexion
 let finBulle = 0;
 const bulle = t => { const b = $('#bulle'); b.textContent = t; b.hidden = false; clearTimeout(finBulle); finBulle = setTimeout(() => { b.hidden = true; }, 5000); };
 function draw(haut) {
-  attente = false;
+  attente = false; if (msg) reponse = { texte: msg, fin: Date.now() + 6000 };
   const jeu = ecran === 'jeu' && E;
   document.title = E?.titre ?? infos?.titre ?? 'Enquête';
   $('#top').hidden = !E;
@@ -337,10 +383,14 @@ function draw(haut) {
   $('#nav').hidden = !jeu || !E.moi;
   if (jeu && E.moi) poserHtml($('#nav div'), TABS.map(([i, t, p]) => `<button data-tab="${i}" ${tab === i ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>${i === 'mis' && estAmnesie() ? 'Mémoire' : t}</button>`).join(''));
   poserHtml($('#main'), (jeu ? (estAmnesie() && VA[tab]) || V[tab] : V[ecran])());
+  if (jeu && K && tab === 'acc' && finVue() > (K.fin ?? 0)) { K.fin = finVue(); noterCarnet(); }
   voile();
-  if (msg && (!$('#over').hidden || !$('#main .err'))) bulle(msg);
   if (haut) scrollTo(0, 0);
+  // Le message a une place en haut de la page : si elle n'est pas à l'écran, il s'affiche en bulle.
+  const vu = [...document.querySelectorAll('#main .err')].some(x => { const r = x.getBoundingClientRect(); return x.textContent && r.top >= 50 && r.bottom <= innerHeight - 70; });
+  if (msg && (!$('#over').hidden || !vu)) bulle(msg);
 }
+const finVue = () => !E.ouvert ? 0 : E.fin ? 2 : 1;
 const cleScene = () => `${E.scene.n}-${E.scene.active}`;
 function voile() {
   const o = $('#over'), m = E?.moi; let h = '', mem = false, u;
@@ -349,9 +399,10 @@ function voile() {
   else if (wiz !== null) { const n = wiz, W = etapes(), z = W.length; h = `<div class="prog" role="img" aria-label="Étape ${n + 1} sur ${z}">${W.map((_, i) => `<i class="${i <= n ? 'on' : ''}"></i>`).join('')}</div><div class="wiz">${W[n](m)}</div><div class="row">${n ? '<button class="line" id="w-prev">Retour</button>' : ''}<button class="go" id="w-next" style="flex:1;width:auto">${!n ? 'Découvrir' : n < z - 1 ? 'Suivant' : 'Commencer'}</button></div>${n < z - 1 ? '<button id="w-skip" class="skip">Passer</button>' : ''}`; }
   else if (m.pause) h = `<h1>Tu es en pause</h1><button class="go" id="o-resume">Reprendre la partie</button>`;
   else if (m.resume) h = `<h1>Pendant ton absence</h1>${m.resume.length ? journal(m.resume) : "<p>Il ne s'est rien passé.</p>"}<button class="go" id="o-recap" style="margin-top:20px">Continuer</button>`;
+  else if (tab !== 'orga' && tab !== 'acc' && finVue() > (K.fin ?? 0)) { mem = true; h = `<h1>Le dénouement est ouvert</h1><p>${E.fin ? 'Viens lire ce qui s\'est passé.' : 'Accuse quelqu\'un pour le lire.'}</p><button class="go" id="o-fin">${E.fin ? 'Lire la fin' : 'Accuser'}</button>`; }
   // Même écran pour tous les souvenirs : une couleur différente trahirait le coupable aux voisins.
   else if (tab !== 'orga' && E.scene && cleScene() !== '1-true' && K.scene !== cleScene()) { mem = E.scene.active; h = E.scene.active ? `<h1>Scène ${E.scene.n}</h1><p>Le jeu reprend. Reprends ton rôle.</p><button class="go" id="o-scene">J'y suis</button>` : `<h1>Entracte</h1><p>Redeviens toi-même. Les attentes sont suspendues. Tu peux encore entrer un mot entendu.</p><button class="go" id="o-scene">Compris</button>`; }
-  else if (tab !== 'orga' && !E.fin && E.tours?.active && (K.tour ?? 0) < E.tours.n && !E.tours.fait) { mem = true; h = `<h1>Qui ose se dévoiler ?</h1><p>${E.tours.dernier ? 'Avant les accusations, chacun dit à la table qui il est.' : E.tours.n === 1 ? 'Deux personnes au plus disent à la table qui elles sont.' : 'Ceux qui le veulent disent à la table qui ils sont.'}</p><p><b>Tu peux te tromper, ou mentir.</b></p><button class="go" id="o-devoiler">Choisir un nom</button><button class="skip" id="o-tour">${E.tours.dernier ? 'Plus tard' : 'Me taire'}</button>`; }
+  else if (tab !== 'orga' && !E.fin && E.tours?.active && (K.tour ?? 0) < E.tours.n && !E.tours.fait && !E.tours.complet) { mem = true; h = `<h1>Qui ose se dévoiler ?</h1><p>${E.tours.dernier ? 'Avant les accusations, chacun dit à la table qui il est.' : E.tours.n === 1 ? 'Deux personnes au plus disent à la table qui elles sont.' : 'Ceux qui le veulent disent à la table qui ils sont.'}</p><p><b>Tu peux te tromper, ou mentir.</b></p><button class="go" id="o-devoiler">Choisir un nom</button><button class="skip" id="o-tour">${E.tours.dernier ? 'Plus tard' : 'Me taire'}</button>`; }
   else if (tab !== 'orga' && !E.fin && (u = E.tours?.annonces.slice(K.annonces ?? 0).filter(a => a.id !== m.id))?.length) { mem = true; h = `<h1>À la table</h1>${u.map(a => `<p><b>${nom(a.id)}</b> ${annonce(a)}.</p>`).join('')}<p>Une question à poser ? À voix haute.</p><button class="go" data-annonces="${E.tours.annonces.length}">Continuer</button>`; }
   else if (tab !== 'orga' && (u = m.lettres?.findIndex(x => !x.lu)) >= 0) { mem = true; h = `<h1>Une lettre anonyme</h1><p>${esc(m.lettres[u].texte)}</p><p><b>Le corbeau</b></p><button class="go" data-lettre="${u}">Garder ça pour moi</button>`; }
   else if (tab !== 'orga' && (u = m.poche?.findIndex(x => !x.lu)) >= 0) { mem = true; h = `<h1>Dans ta poche</h1><h3 style="margin-bottom:12px">${esc(m.poche[u].objet)}</h3><p>${esc(m.poche[u].idee)}</p>${m.poche[u].doute ? `<p>${esc(m.poche[u].doute)}</p>` : ''}<button class="go" data-objet="${u}">Garder ça pour moi</button>`; }
@@ -360,7 +411,7 @@ function voile() {
   const avant = o.hidden, change = poses.over !== (h ? `<div>${h}</div>` : '');
   o.className = mem ? 'mem' : ''; poserHtml(o, h ? `<div>${h}</div>` : ''); o.hidden = !h; document.body.style.overflow = h ? 'hidden' : '';
   $('#top').inert = $('#main').inert = $('#nav').inert = !!h;
-  if (h && (avant || change)) o.scrollTop = 0;
+  if (h && (avant || change)) { o.scrollTop = 0; ecranLe = Date.now(); }
 }
 
 /* Une mise à jour venue d'ailleurs ne doit ni fermer le clavier ni avaler un appui : on attend la fin du geste ou de la saisie. */
@@ -379,7 +430,7 @@ function lireNotes() {
 const vider = id => { const x = $(id); if (x) x.value = ''; };
 document.addEventListener('submit', async e => {
   e.preventDefault(); const f = e.target.id, v = id => $(id)?.value.trim() ?? '';
-  msg = ''; sur = null;
+  oublierReponse(); sur = null;
   if (f === 'f-code-partie') { if (v('#i-partie')) location.href = '/p/' + encodeURIComponent(v('#i-partie').toUpperCase()); return; }
   if (f === 'f-creer') {
     try { const r = await requete('/api/parties', { scenario: v('#i-hist'), nom: v('#i-nom'), cle: v('#i-cle'), joue: $('#i-joue').checked, essai: $('#i-essai').checked }); location.href = '/p/' + r.code; }
@@ -389,7 +440,7 @@ document.addEventListener('submit', async e => {
   if (f === 'f-histoire') {
     const err = $('#f-histoire .err'), x = $('#i-fichier').files[0];
     if (!x) { err.textContent = 'Choisis le fichier.'; return; }
-    try { const r = await requete('/api/histoires', { contenu: await x.text(), cle: v('#i-cle2') }); accueil = await requete('/api/scenarios'); installer = false; document.activeElement?.blur(); msg = `« ${r.titre} » est installée.`; draw(); msg = ''; }
+    try { const r = await requete('/api/histoires', { contenu: await x.text(), cle: v('#i-cle2') }, { delai: 60_000 }); accueil = await requete('/api/scenarios'); installer = false; document.activeElement?.blur(); msg = `« ${r.titre} » est installée.`; draw(); msg = ''; }
     catch (z) { err.textContent = z.message; }
     return;
   }
@@ -421,6 +472,8 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('change', async e => {
   const t = e.target, d = t.dataset;
+  // Une liste qui garde le focus bloquerait les mises à jour de l'écran.
+  if (t.tagName === 'SELECT') t.blur();
   if (d.chk) {
     const [g, i] = d.chk.split('|');
     if (g === 'goal') { K.goal[i] = t.checked; noterCarnet(); }
@@ -433,13 +486,26 @@ document.addEventListener('change', async e => {
   else if (t.id === 'i-nc') { K.draft.c = t.value; noterCarnet(); }
 });
 async function inviter() {
-  const url = `${location.origin}/p/${E.code}`;
-  if (navigator.share) { try { await navigator.share({ title: E.titre, url }); } catch {} return; }
-  try { await navigator.clipboard.writeText(url); msg = 'Lien copié'; } catch { msg = url; }
+  try { await navigator.share({ title: 'Une enquête t\'attend', text: `Entre ton prénom pour rejoindre la partie. Code : ${E.code}`, url: lien() }); }
+  catch (e) { if (e.name !== 'AbortError') await copier(); }
 }
+async function copier() {
+  const url = lien();
+  try { await navigator.clipboard.writeText(url); bulle('Lien copié'); } catch { lienVisible = true; }
+}
+/* Double appui : juste après un appui, le même endroit peut porter un autre bouton, ou le même avec un autre sens. Cet appui-là ne compte pas. */
+const DOUBLE = 600;
+let appui = null, ecranLe = 0;
+const sens = b => b.outerHTML + (b.closest('#over') ? poses.over : '');
+document.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const t = Date.now(), proche = appui && Math.hypot(e.clientX - appui.x, e.clientY - appui.y) < 24;
+  if ((b.closest('#over') && t - ecranLe < 400) || (proche && t - appui.t < DOUBLE && sens(b) !== appui.sens)) { e.preventDefault(); e.stopImmediatePropagation(); return; }
+  appui = { x: e.clientX, y: e.clientY, t, sens: sens(b) };
+}, true);
 document.addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b || (b.type === 'submit' && b.form)) return;
-  const d = b.dataset; let haut = 0, note = false; const avant = sur; sur = null; msg = ''; $('#bulle').hidden = true;
+  const d = b.dataset; let haut = 0, note = false; const avant = sur; sur = null; oublierReponse(); $('#bulle').hidden = true;
   // Premier appui : le bouton demande confirmation. Second appui : on agit.
   const certain = cle => { if (avant === cle) return true; sur = cle; return false; };
   if (d.tab) { if (tab === 'enq' && sub === 'ind') lireNotes(); tab = d.tab; help = null; pick = null; haut = 1; }
@@ -485,13 +551,15 @@ document.addEventListener('click', async e => {
   else if (d.abs) await agir('absent', { id: d.abs, on: !E.orga.membres.find(m => m.id === d.abs).pause });
   else if (d.acces) { const r = await agir('acces', { id: d.acces }); if (r) cles = { [r.acces.id]: r.acces.cle }; }
   else if (d.retirer) { if (certain('r' + d.retirer)) await agir('retirer', { id: d.retirer }); }
-  else if (d.mem) await agir('lu', { id: d.mem });
+  else if (d.mem) await agir('lu', { id: estAmnesie() ? +d.mem : d.mem });
   else switch (b.id) {
-    case 'b-hide': cache = true; break; case 'o-close': cache = false; break;
+    case 'b-hide': cache = cacheGarde(true); break; case 'o-close': cache = cacheGarde(false); break;
     case 'b-orga': tab = 'orga'; haut = 1; break; case 'b-back': tab = 'moi'; haut = 1; break;
-    case 'b-creer': creer = true; break; case 'b-inviter': await inviter(); break;
+    case 'b-creer': creer = true; break; case 'b-inviter': await inviter(); break; case 'b-copier': await copier(); break;
     case 'b-fictif': await agir('fictif'); break; case 'b-installer': installer = true; break; case 'o-scene': K.scene = cleScene(); note = true; break;
+    case 'b-place': if (certain('place')) await agir('place'); break;
     case 'b-tour': await agir('tour', { on: !E.tours.active }); break;
+    case 'o-fin': K.fin = finVue(); note = true; tab = 'acc'; haut = 1; break;
     case 'o-tour': K.tour = E.tours.n; note = true; break; case 'o-devoiler': K.tour = E.tours.n; note = true; tab = 'table'; haut = 1; break;
     case 'b-scene': if (await agir('scene', { on: !E.scene.active }) && K) { K.scene = cleScene(); note = true; } break;
     case 'f-annuler': await agir('annulerFace'); break; case 'b-launch': await agir('lancer', { attendus: +($('#i-attendus')?.value ?? 0), scenes: $('#i-deroule')?.value === 'scenes' }); break;
@@ -509,6 +577,8 @@ document.addEventListener('click', async e => {
   // La découverte est finie dès qu'on la termine ou qu'on la passe.
   if (['w-next', 'w-skip'].includes(b.id) && wiz === null && E.moi && !E.moi.decouvert) { decouverte = E.moi.decouvert = true; draw(haut); await agir('decouvert'); }
   if (note) noterCarnet();
+  // Un geste envoyé au serveur peut changer l'écran après coup : le délai repart de là.
+  if (appui) appui.t = Date.now();
   draw(haut); msg = '';
 });
 setInterval(() => { if ((E?.moi?.mot?.etat === 'encours' && tab === 'mis') || (E?.mode === 'amnesie' && [E.moi?.saisie, E.moi?.nomApres, E.moi?.faceApres, E.moi?.corbeau?.reste, E.moi?.sabotage?.reste].some(f => f > Date.now()))) pousse(); }, 20_000);

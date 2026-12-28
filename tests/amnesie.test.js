@@ -61,6 +61,7 @@ function etanche(P, t = T) {
     const S = P.histoire.sabotage, tenus = new Set([...(v.moi.poche ?? []).map(x => x.objet), ...(v.moi.montres ?? []).map(x => x.objet), ...(v.moi.sabotage?.objets ?? []).map(x => x.texte)]);
     for (const p of P.histoire.personnages) for (const i of p.identite) if (i.trouvaille) { if (!tenus.has(i.trouvaille.objet)) non.push(i.trouvaille.objet, i.trouvaille.idee); const { doute, verite, proprietaire } = i.trouvaille; if (proprietaire && !(v.moi.montres.some(x => x.objet === i.trouvaille.objet) && proprietaire.id === c.id)) non.push(proprietaire.texte); if (doute && !(p === c && m.nomTrouve)) non.push(doute); if (verite && !(p === c && m.nomTrouve && verite.besoin.every(b => k.has(b)))) non.push(verite.texte); }
     if (S && !v.moi.sabotage) { non.push(...S.objets.filter(x => !tenus.has(x.objet)).map(x => x.objet), '"glisse"', '"coups"', '"file"', '"stades"'); const vues = v.moi.identite.map(x => x.texte); non.push(...S.images.filter(x => !vues.includes(x.image)).flatMap(x => [x.image, x.trait])); }
+    non.push(...P.histoire.personnages.flatMap(p => [...p.souvenirs, ...p.identite].map(x => x.id)).filter(x => !P.membres.some(y => y.id === x)));
     non.push(...P.histoire.denouement, ...P.histoire.indices.filter(i => !k.has(i.mot)).map(i => i.texte));
     const dedans = x => s.includes(x.startsWith('"') ? x : `"${JSON.stringify(x).slice(1, -1)}"`);
     for (const x of non) assert.ok(!dedans(x), `${m.nom} reçoit : ${x}`);
@@ -161,7 +162,7 @@ test('pause, retardataires et aide de l\'organisateur', () => {
 test('un retardataire non prévu ne bloque personne', () => {
   let P;
   for (let essai = 0; essai < 300; essai++) {
-    P = lancer(H[0], 4); for (const i of [4, 5]) jeu.rejoindre(P, { id: `m${i}`, nom: `Joueur ${i}`, orga: false }, T);
+    P = lancer(H[0], 4); for (const i of [4, 5]) place(P), jeu.rejoindre(P, { id: `m${i}`, nom: `Joueur ${i}`, orga: false }, T);
     toutDire(P); assert.ok(P.membres.every(m => Object.values(m.identite).every(i => i.crans === 3)), `essai ${essai}`);
   }
   refuse(() => jeu.rejoindre(P, { id: 'm6', nom: 'Joueur 6', orga: false }, T));
@@ -248,7 +249,7 @@ test('un objet glissé et une trouvaille ordinaire ont la même forme', () => {
   refuse(() => jouer({ coup: 'image', qui: x.id, n: 0 }), /inconnue/); assert.equal(vue(P, c).moi.sabotage, null);
   // Le coupable sait : il souffle une image à quelqu'un qui cherche encore son nom.
   for (const i of Object.values(c.identite)) i.crans = 3; fait(P, c, { type: 'nommer', nom: leNom(P, c) }); fait(P, c, { type: 'indice', mot: 'CARTE' });
-  assert.equal(vue(P, c).moi.sabotage, null); fait(P, c, { type: 'lu', id: 's-pa' }); etanche(P);
+  assert.equal(vue(P, c).moi.sabotage, null); fait(P, c, { type: 'lu', id: vue(P, c).moi.souvenirs.find(x => x.coupable).id }); etanche(P);
   assert.deepEqual(vue(P, c).moi.sabotage.stades, { image: true, objet: false, note: false }); refuse(() => jouer({ coup: 'objet', qui: x.id, n: 0 }), /tôt/);
   const avant = P.membres.map(m => JSON.stringify(vue(P, m))); assert.equal(jouer({ coup: 'image', qui: x.id, n: 0 }), "C'est fait.");
   P.membres.forEach((m, i) => { if (m !== c) assert.equal(JSON.stringify(vue(P, m)), avant[i]); });
@@ -295,8 +296,8 @@ test('en scènes, l\'entracte fige les attentes et bloque lettres et coups', () 
   const [o] = P.membres; jeu.agir(P, 'm0', { type: 'lancer', scenes: true }, T);
   const c = P.membres.find(m => m.perso === P.corbeau), k = P.membres.find(m => m.perso === 'pa'), x = P.membres.find(m => m !== c && m !== k);
   for (const m of new Set([c, k])) { for (const i of Object.values(m.identite)) i.crans = 3; fait(P, m, { type: 'nommer', nom: leNom(P, m) }); }
-  fait(P, k, { type: 'indice', mot: 'CARTE' }); fait(P, k, { type: 'lu', id: 's-pa' });
-  for (let i = 0; i < 3; i++) fait(P, x, { type: 'entendre', mot: 'girafe', qui: c.id });
+  fait(P, k, { type: 'indice', mot: 'CARTE' }); fait(P, k, { type: 'lu', id: vue(P, k).moi.souvenirs.find(x => x.coupable).id });
+  for (let i = 0; i < 3; i++) fait(P, x, { type: 'entendre', mot: 'girafe' + i, qui: c.id });
   assert.equal(vue(P, x, min(2)).moi.saisie, 180_000);
   refuse(() => fait(P, P.membres[1], { type: 'scene', on: false }, min(2))); fait(P, o, { type: 'scene', on: false }, min(2));
   assert.deepEqual(vue(P, x, min(30)).scene, { n: 1, active: false, depuis: min(2) }); assert.equal(vue(P, x, min(30)).moi.saisie, 180_000);
@@ -304,7 +305,7 @@ test('en scènes, l\'entracte fige les attentes et bloque lettres et coups', () 
   refuse(() => fait(P, c, { type: 'corbeau', nom: 'Defunt Nom', texte: 'x' }, min(30)), /entracte/); refuse(() => fait(P, k, { type: 'saboter', coup: 'image', qui: x.id, n: 0 }, min(30)), /entracte/);
   refuse(() => fait(P, x, { type: 'corbeau', nom: 'Defunt Nom', texte: 'x' }, min(30)), /inconnue/);
   // Un mot entendu compte aussi pendant l'entracte, et une attente née là commence avec la scène suivante.
-  const y = P.membres.find(m => ![c, k, x].includes(m)); for (let i = 0; i < 3; i++) assert.equal(fait(P, y, { type: 'entendre', mot: 'girafe', qui: x.id }, min(30)), 'Rien ne vient.');
+  const y = P.membres.find(m => ![c, k, x].includes(m)); for (let i = 0; i < 3; i++) assert.equal(fait(P, y, { type: 'entendre', mot: 'girafe' + i, qui: x.id }, min(30)), 'Rien ne vient.');
   fait(P, o, { type: 'scene', on: true }, min(32)); fait(P, o, { type: 'scene', on: true }, min(33)); assert.equal(vue(P, x, min(32)).scene.n, 2);
   assert.equal(vue(P, x, min(33)).moi.saisie, 120_000); assert.equal(vue(P, y, min(33)).moi.saisie, 240_000);
   assert.equal(fait(P, x, { type: 'entendre', mot: 'girafe', qui: c.id }, min(35)), 'Rien ne vient.'); fait(P, c, { type: 'corbeau', nom: 'Defunt Nom', texte: 'x' }, min(35)); etanche(P);
@@ -374,13 +375,13 @@ test('une partie entière en nom libre, sans fuite, au refuge', () => {
 });
 
 test('se dévoiler : trois tours, lancés par l\'organisateur, sans rien dire du vrai', () => {
-  const P = lancer(libre(10), 10), [o, a, b, c] = P.membres, H = P.histoire, on = x => fait(P, o, { type: 'tour', on: x }), dire = (m, nom) => fait(P, m, { type: 'devoiler', nom }), noms = vue(P, o).liste;
+  const P = lancer(libre(10), 10), [a, b, c] = P.membres.slice(1).filter(m => leNom(P, m)), o = P.membres[0], H = P.histoire, on = x => fait(P, o, { type: 'tour', on: x }), dire = (m, nom) => fait(P, m, { type: 'devoiler', nom }), noms = vue(P, o).liste;
   const verser = part => { for (const i of H.indices.slice(0, Math.ceil(H.indices.length * part))) if (!P.partages.some(x => x.mot === i.mot)) { if (!vue(P, o).moi.indices.some(x => x.mot === i.mot)) fait(P, o, { type: 'indice', mot: i.mot }); fait(P, o, { type: 'partager', mot: i.mot }); } };
   refuse(() => on(true), /Trop tôt/); refuse(() => dire(a, noms[0]), /pas le moment/); refuse(() => fait(P, a, { type: 'tour', on: true }), /organisateur/);
   assert.deepEqual(vue(P, o).orga.tour, { n: 1, possible: false }); verser(0.5); assert.deepEqual(vue(P, o).orga.tour, { n: 1, possible: true }); on(true); on(true); assert.equal(P.tours.n, 1);
   refuse(() => dire(a, 'Personne'), /Choisis/); const juste = leNom(P, a), faux = noms.find(n => n !== juste);
   // Vrai ou faux, tout le monde lit la même chose, au nom près.
-  const vues = [juste, faux].map(nom => { const Q = structuredClone(P); assert.equal(fait(Q, Q.membres[1], { type: 'devoiler', nom }), "C'est annoncé."); return Q.membres.map(m => JSON.stringify(vue(Q, m).tours).replaceAll(nom, '?')); }); assert.deepEqual(vues[0], vues[1]);
+  const vues = [juste, faux].map(nom => { const Q = structuredClone(P); assert.equal(fait(Q, Q.membres.find(x => x.id === a.id), { type: 'devoiler', nom }), "C'est annoncé."); return Q.membres.map(m => JSON.stringify(vue(Q, m).tours).replaceAll(nom, '?')); }); assert.deepEqual(vues[0], vues[1]);
   const fiches = P.membres.map(m => vue(P, m).moi); dire(a, faux); refuse(() => dire(a, juste), /déjà/); dire(b, faux); refuse(() => dire(c, null), /Deux personnes/); assert.deepEqual(P.membres.map(m => vue(P, m).moi), fiches);
   assert.equal(vue(P, c).tours.complet, true); on(false); refuse(() => dire(c, null), /pas le moment/); refuse(() => on(true), /Trop tôt/);
   verser(0.75); on(true); for (const m of P.membres) dire(m, null); on(false); refuse(() => on(true), /Trop tôt/);
@@ -409,4 +410,52 @@ test('urgence : chaque blocage se lève, et rien ne fuit avant la fin', () => {
 test('urgence : la solution peut suivre un dénouement déjà ouvert', () => {
   const P = lancer(libre(10), 10), [o, a, b] = P.membres; fait(P, a, { type: 'accuser', qui: b.id }); fait(P, o, { type: 'denouement' });
   assert.equal(vue(P, b).fin, undefined); fait(P, o, { type: 'denouement', force: true }); assert.ok(vue(P, b).fin);
+});
+
+const place = P => fait(P, P.membres[0], { type: 'place' });
+test('un retardataire non prévu attend que l\'organisateur ouvre une place', () => {
+  const h = synthese(10), P = lancer(h, 8, 1), venir = i => jeu.rejoindre(P, { id: `m${i}`, nom: `Joueur ${i}`, orga: false }, T), avant = liste(P);
+  assert.equal(vue(P, P.membres[0]).orga.places, 1); refuse(() => place(P), /déjà libre/);
+  venir(8); assert.deepEqual(liste(P), avant); refuse(() => venir(9), /places prévues/); assert.equal(P.membres.length, 9); assert.deepEqual(liste(P), avant);
+  refuse(() => fait(P, P.membres[1], { type: 'place' }), /organisateur/); place(P); const apres = liste(P); assert.equal(apres.length, avant.length + 1);
+  venir(9); assert.deepEqual(liste(P), apres); refuse(() => place(P), /complète/); assert.equal(vue(P, P.membres[0]).orga.placeAOuvrir, false); etanche(P);
+});
+test('après une pause générale, les mots d\'un absent repartent vers ceux qui reviennent', () => {
+  for (const [h, n] of [[H[0], 5], [H[1], 6], [synthese(10), 10]]) for (let k = 0; k < 60; k++) {
+    const P = lancer(h, n), absent = P.membres[k % n]; for (const m of P.membres) fait(P, m, { type: 'pause', on: true });
+    for (const m of P.membres) if (m !== absent) fait(P, m, { type: 'pause', on: false });
+    const muets = [absent.mots, absent.file]; absent.mots = []; absent.file = []; toutDire(P); [absent.mots, absent.file] = muets;
+    for (const m of P.membres) if (m !== absent) assert.ok(Object.values(m.identite).every(i => i.crans === 3), `${n} joueurs, essai ${k}, ${m.perso}`);
+  }
+});
+test('le rang d\'un souvenir ne bouge pas quand un autre revient', () => {
+  const h = synthese(10); h.personnages[1].souvenirs = [{ id: 'x-1', titre: 'Un', texte: 'texte un', besoin: ['CARTE'] }, { id: 'x-2', titre: 'Deux', texte: 'texte deux', besoin: [] }];
+  const P = lancer(h, 10); toutDire(P); const m = P.membres.find(x => x.perso === 'pb'); fait(P, m, { type: 'nommer', nom: leNom(P, m) });
+  const lire = () => vue(P, m).moi.souvenirs.map(x => [x.id, x.titre, x.lu]);
+  assert.deepEqual(lire(), [[0, 'Deux', false]]); fait(P, m, { type: 'lu', id: 0 });
+  // Une partie enregistrée avant cette règle n'a pas encore retenu l'ordre.
+  delete m.revenus; fait(P, m, { type: 'indice', mot: 'CARTE' }); assert.deepEqual(lire().map(x => x[0]).sort(), [0, 1]); fait(P, m, { type: 'lu', id: 'x-1' }); fait(P, m, { type: 'lu', id: 7 }); fait(P, m, { type: 'lu', id: '__proto__' });
+  assert.deepEqual(lire().filter(x => x[2]).map(x => x[1]), ['Deux']); etanche(P);
+});
+test('un mot déjà essayé pour rien ne réveille jamais un faux souvenir', () => {
+  const P = lancer(synthese(10), 10), [a, b, c] = P.membres, cles = x => perso(P, x).identite.flatMap(s => [...s.coeur, ...s.voisins, ...(s.trompeurs ?? []).map(t => t.mot)]);
+  b.mots.push('girafe', 'zebre'); assert.ok(!cles(a).includes('girafe'));
+  const dire = (mot, x) => { a.saisieApres = 0; return fait(P, a, { type: 'entendre', mot, qui: x.id }); };
+  // Même entendu d'abord chez la mauvaise personne : un vrai mot trompeur aurait répondu « C'est proche. »
+  dire('girafe', c); a.poche ??= { objets: [], file: [], faits: [], montres: [], leurre: null }; a.poche.leurre = 0;
+  assert.notEqual(dire('girafe', b), 'Une image change.'); assert.equal(a.poche.leurre, 0); assert.equal(dire('zebre', b), 'Une image change.'); assert.equal(a.poche.leurre, null);
+});
+test('la même saisie renvoyée ne compte qu\'une fois', () => {
+  const P = lancer(synthese(10), 10), [a, b] = P.membres; for (let i = 0; i < 5; i++) fait(P, a, { type: 'entendre', mot: 'girafe', qui: b.id }); assert.equal(vue(P, a).moi.saisie, 0);
+});
+test('le nom d\'un personnage hors liste ne s\'affiche chez personne', () => {
+  const h = structuredClone(refuge), P = lancer(verites({ ...h, nomLibre: false })[0], 6), intrus = P.membres.find(m => perso(P, m).horsListe), nom = perso(P, intrus).nom; toutDire(P); let vus = 0;
+  for (const m of P.membres) { fait(P, m, { type: 'nommer', nom: leNom(P, m) }); const l = vue(P, m).moi.fiche.liens; if (m !== intrus) { assert.ok(!JSON.stringify(vue(P, m)).includes(nom.split(' ')[0]), m.perso); vus += l.filter(x => x.avec === "Quelqu'un").length; } }
+  assert.equal(vus, 3);
+  h.liens[0][h.liens[0].entre[0]].phrase = `${nom} te doit une réponse.`; if (!h.liens[0].entre.includes(perso(P, intrus).id)) assert.ok(verifier(h).avis.some(x => x.includes(nom)));
+});
+test('œ et oe sont le même mot', () => { assert.equal(cleMot('Sœur'), cleMot('soeur')); assert.equal(cleMot('le nœud'), cleMot('noeuds')); assert.equal(cleMot('Ægée'), 'AEGEE'); });
+test('une histoire mal formée est refusée sans rien arrêter', () => {
+  for (const f of [s => { s.personnages[0].autresLiens = { avec: 'mort', phrase: 'x' }; }, s => { s.personnages[0].identite[0].coeur = ['!!!']; }, s => { s.personnages[0].souvenirs = [null]; }, s => { s.absents[0] = { nom: 'X' }; }, s => { s.liens[0].entre = null; }, s => { s.personnages[0].nom = null; }, s => { s.themes = { a: null }; }, s => { s.indices[0].mot = null; }]) { const s = synthese(10); f(s); assert.ok(verifier(s).erreurs.length, String(f)); }
+  for (const s of [null, [], 3, { personnages: [null] }, { mode: 'amnesie', personnages: null }, { versions: [null, null] }]) assert.ok(verifier(s).erreurs.length);
 });

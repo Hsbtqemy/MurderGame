@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { demarrer } from '../serveur/index.js';
 import { sceller, nouvelleCle } from '../serveur/sceau.js';
+import { Stockage } from '../serveur/stockage.js';
 
 const donnees = fs.mkdtempSync(path.join(os.tmpdir(), 'jeu-'));
 const options = { port: 0, donnees, cleOrga: 'cle-de-test', dire: () => {} };
@@ -97,4 +98,42 @@ test('une histoire scellée livrée avec le jeu apparaît seule, la plus récent
   fs.rmSync(installees, { recursive: true }); poser(livrees, version('x', 500, nouvelleCle())); l = await liste();
   assert.deepEqual(l, { cle: true, fermees: [{ nom: 'secret', cle: true }], scenarios: [] }); assert.match(dits.join(), /autre clé/);
   const casse = JSON.parse(version('x', 500)); casse.contenu = casse.contenu.slice(0, -8) + 'AAAAAAAA'; poser(livrees, JSON.stringify(casse)); assert.deepEqual((await liste()).fermees, [{ nom: 'secret', cle: false }]);
+});
+
+test('une écriture partielle ou ratée laisse la dernière bonne version', t => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'jeu-')), s = new Stockage(d), lire = () => new Stockage(d).lire('ABCDE');
+  s.ecrire({ code: 'ABCDE', n: 1 });
+  const vrai = fs.writeSync; t.after(() => { fs.writeSync = vrai; }); fs.writeSync = (fd, x) => vrai(fd, String(x).slice(0, 5));
+  s.ecrire({ code: 'ABCDE', n: 2, texte: 'x'.repeat(20_000) }); assert.equal(lire().texte.length, 20_000);
+  const sync = fs.fsyncSync; fs.fsyncSync = () => { throw new Error('ENOSPC'); }; try { assert.throws(() => s.ecrire({ code: 'ABCDE', n: 3 })); } finally { fs.fsyncSync = sync; }
+  assert.equal(lire().n, 2);
+});
+
+test('une vue impossible pour un joueur n\'arrête ni les autres ni le serveur', async t => {
+  const muet = console.error; console.error = () => {}; t.after(() => { console.error = muet; });
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'jeu-')), s = await demarrer({ port: 0, donnees: d, cleOrga: '', dire: () => {} }); t.after(() => s.arreter());
+  const orga = new Telephone(s.port), { code } = (await orga.appel('/api/parties', { scenario: 'refuge', nom: 'Hugo' })).texte;
+  const amis = await Promise.all(['Ana', 'Bob', 'Cléo'].map(async nom => { const p = new Telephone(s.port); await p.appel(`/api/parties/${code}/rejoindre`, { nom }); return p; }));
+  await orga.appel(`/api/parties/${code}/action`, { type: 'lancer' });
+  // Une partie abîmée sur le disque : la fiche d'Ana ne peut plus être calculée.
+  await s.arreter(); const f = path.join(d, 'parties', `${code}.json`), P = JSON.parse(fs.readFileSync(f)); P.membres.find(m => m.nom === 'Ana').identite = null; fs.writeFileSync(f, JSON.stringify(P));
+  const s2 = await demarrer({ port: 0, donnees: d, cleOrga: '', dire: () => {} }); t.after(() => s2.arreter()); for (const p of [orga, ...amis]) p.base = `http://127.0.0.1:${s2.port}`;
+  const ouvrir = async p => fetch(`${p.base}/api/parties/${code}/flux`, { headers: { cookie: p.cookie } });
+  assert.equal((await ouvrir(amis[0])).status, 500); const flux = await ouvrir(amis[1]), l = flux.body.getReader(); let recu = '';
+  assert.equal((await amis[2].appel(`/api/parties/${code}/action`, { type: 'pause', on: true })).code, 200);
+  while (!/Cléo fait une pause/.test(recu)) recu += Buffer.from((await l.read()).value).toString();
+  await new Promise(r => setTimeout(r, 1700)); assert.equal((await orga.appel(`/api/parties/${code}/etat`)).code, 200); l.cancel();
+});
+
+test('un carnet périmé n\'écrase pas le plus récent, et une action ratée ne laisse rien à moitié', async t => {
+  const muet = console.error; console.error = () => {}; t.after(() => { console.error = muet; });
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'jeu-')), s = await demarrer({ port: 0, donnees: d, cleOrga: '', dire: () => {} }); t.after(() => s.arreter());
+  const orga = new Telephone(s.port), { code } = (await orga.appel('/api/parties', { scenario: 'refuge', nom: 'Hugo' })).texte, agir = async (p, a) => (await p.appel(`/api/parties/${code}/action`, a));
+  for (const nom of ['Ana', 'Bob', 'Cléo']) await new Telephone(s.port).appel(`/api/parties/${code}/rejoindre`, { nom }); await agir(orga, { type: 'lancer' });
+  const etat = async () => (await orga.appel(`/api/parties/${code}/etat`)).texte; assert.equal((await etat()).version, 0);
+  assert.deepEqual((await agir(orga, { type: 'carnet', carnet: { why: 'a' }, version: 0 })).texte, { version: 1 });
+  assert.deepEqual((await agir(orga, { type: 'carnet', carnet: { why: 'b' }, version: 0 })).texte, { perime: true, version: 1, carnet: { why: 'a' } });
+  assert.deepEqual((await etat()).carnet, { why: 'a' }); assert.equal((await agir(orga, { type: 'carnet', carnet: { why: 'c' }, version: 1 })).texte.version, 2);
+  const e = (await etat()).etat, qui = e.table.find(x => x.id !== e.moi.id).id;
+  assert.equal((await agir(orga, { type: 'accuser', qui, pourquoi: { toString: 1 } })).code, 500); assert.equal((await etat()).etat.moi.accuse, null);
 });

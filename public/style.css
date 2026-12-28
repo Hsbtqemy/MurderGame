@@ -107,3 +107,6 @@ details{border-top:1px solid #7d3143}summary{min-height:48px;padding:12px 0;font
 .qui{margin:14px 0}.qui dl{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:10px;margin:4px 0 0}.qui dt{font-size:13px;color:var(--soft)}.qui dd{margin:0;overflow-wrap:anywhere}
 #over.mem .skip{color:var(--deep)}
 .urgence{margin-top:32px;border-top:1px solid var(--lift);padding-top:12px}.urgence button{width:100%;margin-bottom:12px}
+.inviter .row button{flex:1}.scan{text-align:center;margin-top:16px}.scan p{font-size:14px;color:var(--soft)}.qr{display:block;width:min(64vw,220px);margin:0 auto 8px;border-radius:12px}
+.inviter details{margin-top:14px}
+#main,#over{overflow-wrap:anywhere}.row>div,.pers>div,.who>div,.lk>span{min-width:0}
