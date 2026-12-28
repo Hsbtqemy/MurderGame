@@ -73,7 +73,7 @@ export function nettoyerNom(v) {
 export function rejoindre(P, { id, nom, jeton = null, orga = false, joue = true, fictif = false }, t = Date.now()) {
   nom = nettoyerNom(nom);
   exiger(!P.membres.some(m => normaliser(m.nom) === normaliser(nom)), "Ce prénom est déjà pris. Si c'est toi, demande un code d'accès à l'organisateur.");
-  exiger(!P.ouvert, 'Cette partie est terminée.');
+  exiger(!P.ouvert && P.etape !== 'abandon', 'Cette partie est terminée.');
   exiger(!joue || joueurs(P).length < P.histoire.personnages.length, 'La partie est complète.');
   if (joue && P.etape === 'jeu' && estAmnesie(P)) exiger(amnesie.placesLibres(P) > 0, "Toutes les places prévues sont prises. Demande à l'organisateur d'en ouvrir une.");
   const m = { id, nom, jeton, orga, joue, fictif, perso: null };
@@ -190,6 +190,11 @@ const ORGA = {
     P.etape = 'jeu';
     noter(P, t, 'La partie commence.');
   },
+  /** Ferme la partie pour tous. La vue ne contient alors plus rien de l'histoire : la solution reste secrète. */
+  abandonner(P) {
+    exiger(!P.ouvert, 'La partie est déjà finie.');
+    P.etape = 'abandon';
+  },
   retirer(P, m, a) {
     exiger(P.etape === 'salle', 'La partie est déjà lancée.');
     exiger(a.id !== m.id, 'Tu ne peux pas te retirer.');
@@ -228,6 +233,7 @@ const ORGA = {
 /** Applique une action. Renvoie { msg } ou des données pour l'auteur de l'action. */
 export function agir(P, id, a, t = Date.now()) {
   const m = membre(P, id) ?? refuser('Tu ne fais plus partie de cette partie.');
+  exiger(P.etape !== 'abandon', 'Cette partie a été abandonnée.');
   const type = String(a?.type);
   const orga = estAmnesie(P) ? { ...ORGA, ...amnesie.ORGA } : ORGA, joueur = estAmnesie(P) ? amnesie.JOUEUR : JOUEUR;
   let r;
@@ -245,6 +251,7 @@ export function vue(P, id, { t = Date.now(), enLigne = new Set(), portrait = () 
   const H = P.histoire, noyau = H.personnages.filter(p => p.indispensable).length;
   const v = { rev: P.rev, mode: H.mode ?? 'classique', code: P.code, titre: H.titre, question: H.question, etape: P.etape, ouvert: P.ouvert, pourTous: !!P.pourTous, essai: P.essai,
     toi: { id: m.id, nom: m.nom, orga: m.orga, joue: m.joue } };
+  if (P.etape === 'abandon') return v;
   if (P.etape === 'salle')
     return { ...v, min: noyau, max: H.personnages.length,
       salle: P.membres.map(x => ({ id: x.id, nom: x.nom, orga: x.orga, joue: x.joue, enLigne: x.fictif || enLigne.has(x.id) })) };

@@ -166,3 +166,16 @@ test('un prénom ne peut pas en imiter un autre avec des caractères invisibles'
   const P = jeu.creer({ code: 'ABCDE', scenario: 'x', histoire: lancer(5).histoire, t: T }); jeu.rejoindre(P, { id: 'a', nom: 'Ana' }, T);
   for (const nom of ['A\u200Bna', '\u202EAna', 'An\u0000a']) assert.throws(() => jeu.rejoindre(P, { id: 'b', nom }, T), jeu.Refus);
 });
+
+test('abandonner ferme la partie pour tous sans rien dévoiler', () => {
+  const refuge = verites(JSON.parse(fs.readFileSync(new URL('../scenarios/refuge/scenario.json', import.meta.url))))[0];
+  for (const P of [lancer(6), lancer(6, refuge)]) {
+    refuse(() => jeu.agir(P, 'm1', { type: 'abandonner' }, T));
+    jeu.agir(P, 'm0', { type: 'abandonner' }, T);
+    for (const m of P.membres) assert.deepEqual(Object.keys(jeu.vue(P, m.id, { t: T })).sort(), ['code', 'essai', 'etape', 'mode', 'ouvert', 'pourTous', 'question', 'rev', 'titre', 'toi']);
+    // Ni solution, ni reprise, ni nouvel arrivant ensuite.
+    refuse(() => jeu.agir(P, 'm0', { type: 'denouement', force: true }, T)); refuse(() => jeu.agir(P, 'm1', { type: 'pause', on: true }, T));
+    refuse(() => jeu.rejoindre(P, { id: 'z', nom: 'Zoé' }, T));
+  }
+  const fini = lancer(5); jeu.agir(fini, 'm0', { type: 'denouement', force: true }, T); refuse(() => jeu.agir(fini, 'm0', { type: 'abandonner' }, T));
+});
