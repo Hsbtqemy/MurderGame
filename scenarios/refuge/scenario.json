@@ -18,7 +18,7 @@
       "identite": [
         { "id": "camille-ciel", "fiche": ["Souvent dehors la nuit", "Montre des choses aux autres", "Guide de montagne"], "theme": "ciel", "sensation": "Il y avait quelque chose, là-haut.",
           "crans": ["Deux silhouettes dehors, la tête levée.", "Ton doigt montre un point dans le noir.", "Tu montrais les constellations à Sacha, qui {tic:sacha}. C'est ton métier de guide."],
-          "coeur": ["étoile"], "voisins": ["nuage", "lune", "nuit"],
+          "coeur": ["étoile"], "voisins": ["nuage", "lune", "crépuscule"],
           "trompeurs": [{ "mot": "fusée", "image": "Un feu d'artifice. Les gens criaient.", "trait": "Aime les grandes fêtes" }] },
         { "id": "camille-feu", "fiche": ["Se lève avant les autres", "Prend soin du feu", "Dort au refuge un soir sur trois"],
           "trouvaille": { "objet": "Un carnet de tickets de péage.", "idee": "Tu fuyais quelqu'un.", "doute": "Un guide roule beaucoup. Quelqu'un en fuite aussi.", "verite": { "besoin": ["REGISTRE"], "texte": "Ce sont tes trajets de l'hiver. Tu les gardes pour te faire rembourser." } }, "theme": "feu", "sensation": "Une odeur te pique encore la gorge.",
@@ -39,11 +39,11 @@
         { "id": "sacha-neige", "fiche": ["A eu très froid un jour", "A cherché quelqu'un dans la neige", "A perdu un frère"],
           "trouvaille": { "objet": "Un mousqueton gravé de deux initiales.", "idee": "Quelqu'un te l'a volé, puis rendu." }, "theme": "neige", "sensation": "Un poids énorme, puis plus rien.",
           "crans": ["Tout est blanc, et quelqu'un appelle.", "Tu creuses avec tes mains.", "L'avalanche a emporté ton frère. Tu criais son nom."],
-          "coeur": ["avalanche"], "voisins": ["corde", "silence", "piste"] },
+          "coeur": ["avalanche"], "voisins": ["corde", "écho", "piste"] },
         { "id": "sacha-musique", "fiche": ["À l'aise devant les gens", "Habile de ses mains", "Joue de la guitare"],
           "trouvaille": { "objet": "Une corde de guitare enroulée.", "idee": "On peut étrangler quelqu'un avec ça.", "doute": "Tu joues de la guitare. Mais pourquoi dans ta poche, cette nuit ?", "verite": { "besoin": ["PIOLET"], "texte": "C'est ta corde de rechange. Elle n'a servi qu'à jouer." } }, "theme": "musique", "sensation": "Tes doigts bougent tout seuls.",
           "crans": ["Des gens assis en rond t'écoutent.", "Tes doigts cherchent un accord.", "Tu jouais de la guitare au coin du poêle. Camille, qui {tic:camille}, t'a crié : « Encore une ! »"],
-          "coeur": ["guitare"], "voisins": ["chanson", "bois", "braise"],
+          "coeur": ["guitare"], "voisins": ["refrain", "érable", "braise"],
           "trompeurs": [{ "mot": "signature", "image": "Un stylo dans ta main. Tu écris sans t'arrêter.", "trait": "Écrit beaucoup" }] }
       ],
       "souvenirs": [{ "id": "s1", "titre": "Le piolet", "texte": "", "besoin": ["PIOLET", "RADIO"] }]
@@ -58,7 +58,7 @@
       "identite": [
         { "id": "lou-eau", "fiche": ["Marche beaucoup", "N'a pas peur de la glace", "Traverse le lac à pied"], "theme": "eau", "sensation": "Tes pieds se souviennent d'un sol qui bouge.",
           "crans": ["Quelque chose craque sous toi.", "Tu avances sans respirer.", "Chaque hiver, tu traverses le lac gelé avec ton sac de courrier."],
-          "coeur": ["lac"], "voisins": ["glace", "barque", "silence"] },
+          "coeur": ["lac"], "voisins": ["patin", "barque", "écho"] },
         { "id": "lou-lettre", "fiche": ["Connaît beaucoup de noms", "Attendue par les gens", "Porte le courrier"],
           "trouvaille": { "objet": "Un médiator gravé S. V.", "idee": "Tu l'as pris à quelqu'un cette nuit.", "proprietaire": { "id": "sacha", "texte": "C'est ton médiator. Il ne quitte jamais ta guitare. Comment est-il arrivé là ?" } }, "theme": "courrier", "sensation": "Un bruit de papier, tout près.",
           "crans": ["Quelqu'un attend, la main tendue.", "Tu lis un nom qui n'est pas le tien.", "Tu triais des enveloppes. Alex, qui {tic:alex}, attendait la sienne."],
@@ -78,11 +78,11 @@
         { "id": "alex-argent", "fiche": ["Sait garder un secret", "Sait ouvrir un coffre", "Tient les comptes du refuge"],
           "trouvaille": { "objet": "Un reçu à moitié brûlé.", "idee": "Tu voulais effacer une preuve.", "doute": "Tu tiens les comptes. C'est aussi toi qui aurais tout à y cacher.", "verite": { "besoin": ["REGISTRE"], "texte": "C'est le reçu de ta première dette envers Sacha. Tu l'as brûlé de honte." } }, "theme": "argent", "sensation": "Un déclic. Ton cœur bat trop vite.",
           "crans": ["Tu écoutes si quelqu'un arrive.", "Tes doigts tournent une molette.", "Tu ouvrais le coffre du refuge. Lou, qui {tic:lou}, t'a regardé faire."],
-          "coeur": ["coffre"], "voisins": ["billet", "clé", "encre"] },
+          "coeur": ["coffre"], "voisins": ["billet", "serrure", "encre"] },
         { "id": "alex-pente", "fiche": ["Aime la vitesse", "Quelqu'un compte sur lui", "A une petite fille"],
           "trouvaille": { "objet": "Un petit gant d'enfant.", "idee": "Tu as perdu quelqu'un dans la neige.", "doute": "Ta fille a eu le même. Où est l'autre ?", "verite": { "besoin": ["GANT"], "texte": "C'est le gant de ta fille. L'autre est chez toi, elle va très bien." } }, "theme": "neige", "sensation": "Du vent sur tes joues, et un rire.",
           "crans": ["Tout va très vite.", "Quelqu'un s'accroche à ton dos.", "Tu descendais en luge avec ta fille. Elle riait très fort."],
-          "coeur": ["luge"], "voisins": ["glace", "corde", "bois"],
+          "coeur": ["luge"], "voisins": ["patin", "corde", "érable"],
           "trompeurs": [{ "mot": "lune", "image": "Une route vide, la nuit. Tu fuis quelqu'un.", "trait": "Est en fuite" }] }
       ],
       "souvenirs": [{ "id": "a1", "titre": "La caisse", "texte": "", "besoin": ["PIOLET", "RADIO"] }]
@@ -98,11 +98,11 @@
         { "id": "charlie-soupe", "fiche": ["Toujours au chaud", "A le goût du détail", "Fait la cuisine du refuge"],
           "trouvaille": { "objet": "Un couteau pliant, lame propre.", "idee": "Tu as peur de quelqu'un ici.", "proprietaire": { "id": "camille", "texte": "C'est ton couteau. Tu l'as cherché toute la soirée." } }, "theme": "cuisine", "sensation": "Une chaleur sur ton visage.",
           "crans": ["Quelque chose bout.", "Tu goûtes, puis tu remues encore.", "Tu servais ta soupe à tout le refuge. Camille, qui {tic:camille}, en a repris deux fois."],
-          "coeur": ["soupe"], "voisins": ["sel", "fumée", "marmite"] },
+          "coeur": ["bouillon"], "voisins": ["laurier", "fumée", "marmite"] },
         { "id": "charlie-cave", "fiche": ["Connaît bien la maison", "N'a pas peur du noir", "A la clé de la réserve"],
           "trouvaille": { "objet": "Une étiquette de pharmacie déchirée.", "idee": "Quelqu'un ici est malade.", "doute": "Tu dors mal. Tu fais aussi la soupe de tout le monde.", "verite": { "besoin": ["CADENAS"], "texte": "Elle vient de la boîte de somnifères. Tu voulais seulement dormir." } }, "theme": "ombre", "sensation": "Tu descends, une main contre le mur.",
           "crans": ["Des marches, dans le noir.", "Une flamme tremble devant toi.", "Tu cherchais du vin à la cave, lanterne en main. Sacha, qui {tic:sacha}, t'attendait en haut."],
-          "coeur": ["lanterne"], "voisins": ["cendre", "clé", "nuit"] }
+          "coeur": ["lanterne"], "voisins": ["cendre", "serrure", "crépuscule"] }
       ],
       "souvenirs": [{ "id": "h1", "titre": "Les bols", "texte": "Deux bols de soupe sont restés pleins hier soir. Deux personnes n'ont donc pas dormi.", "besoin": ["GANT"] }]
     },
@@ -117,10 +117,10 @@
         { "id": "morgan-train", "fiche": ["Voyage léger", "Arrive de loin", "Est venu sans prévenir"],
           "trouvaille": { "objet": "Un billet de train au nom effacé.", "idee": "Tu voyages sous un faux nom." }, "theme": "voyage", "sensation": "Un grondement, sous tes pieds.",
           "crans": ["Une foule te bouscule.", "Tu serres un sac contre toi.", "Tu descendais du dernier train, sans prévenir personne. Aucune chambre à ton nom."],
-          "coeur": ["valise"], "voisins": ["train", "timbre", "piste"] },
+          "coeur": ["valise"], "voisins": ["wagon", "timbre", "piste"] },
         { "id": "morgan-photo", "fiche": ["N'aime pas être vu", "Observe tout le monde", "Travaille pour un journal"], "theme": "image", "sensation": "Un petit bruit sec, et tout s'arrête.",
           "crans": ["Quelqu'un te demande de partir.", "Tu regardes par un trou minuscule.", "Tu photographiais le refuge en cachette, pour ton journal. Tu n'avais pas d'invitation."],
-          "coeur": ["photo"], "voisins": ["ombre", "cadre", "nuage"] }
+          "coeur": ["pellicule"], "voisins": ["ombre", "cadre", "nuage"] }
       ],
       "souvenirs": [{ "id": "m1", "titre": "La dernière photo", "texte": "Sur ta dernière photo, une silhouette entre dans la remise. Une main porte un gant, l'autre non.", "besoin": ["GANT"] }]
     }
@@ -146,10 +146,10 @@
     { "toi": "Une pièce percée.", "autre": "une pièce percée" }
   ],
   "themes": {
-    "ciel": ["arc-en-ciel", "horizon", "soleil", "orage"], "feu": ["flamme", "poêle", "bougie", "incendie"], "neige": ["flocon", "montagne", "ski", "froid"],
-    "musique": ["accord", "note", "piano", "concert"], "eau": ["rivière", "mer", "pluie", "bateau"], "courrier": ["lettre", "facteur", "papier", "adresse"],
-    "argent": ["monnaie", "banque", "dette", "caisse"], "cuisine": ["pain", "four", "cuillère", "repas"], "ombre": ["cave", "escalier", "noir", "vin"],
-    "voyage": ["gare", "route", "bagage", "départ"], "image": ["appareil", "portrait", "journal", "film"]
+    "ciel": ["arc-en-ciel", "horizon", "soleil", "orage", "nuit"], "feu": ["flamme", "poêle", "bougie", "incendie"], "neige": ["flocon", "montagne", "ski", "froid", "glace", "bois", "silence"],
+    "musique": ["accord", "note", "piano", "concert", "chanson", "bois"], "eau": ["rivière", "mer", "pluie", "bateau", "glace", "silence"], "courrier": ["lettre", "facteur", "papier", "adresse"],
+    "argent": ["monnaie", "banque", "dette", "caisse", "clé"], "cuisine": ["pain", "four", "cuillère", "repas", "soupe", "sel"], "ombre": ["cave", "escalier", "noir", "vin", "nuit", "clé"],
+    "voyage": ["gare", "route", "bagage", "départ", "train"], "image": ["appareil", "portrait", "journal", "film", "photo"]
   },
   "liens": [
     { "entre": ["camille", "sacha"],

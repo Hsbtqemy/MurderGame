@@ -14,8 +14,8 @@ export function amnesie({ E, K, choix, choixMort, choixCorbeau, cles, esc, s, no
     m => `${silhouette(m.genre)}<h1>Qui es-tu ?</h1><p>${esc(E().reveil)}</p><p>À lire seul.</p>`,
     m => `<h1>Dans ta poche</h1><p>${esc(m.objet)}</p><h3>Ton tic</h3><p>${esc(m.tic)}</p><p>Joue-le sans en parler.</p>`,
     m => `<h1>Une image floue</h1><p>${esc(m.image)}</p>`,
-    m => `<h1>Tes trois mots</h1>${mots(m)}<p>Glisse-les dans la conversation. Ils peuvent réveiller quelqu'un.</p>`,
-    () => `<h1>Écoute les autres</h1><p>Un mot te trouble ? Entre-le avec le nom de la personne qui l'a dit. Un souvenir peut remonter, ou un objet au fond de ta poche.</p><p><b>Tout ce que tu trouves n'est pas vrai.</b></p>`,
+    m => `<h1>Tes trois mots</h1>${mots(m)}<p>Glisse-les dans la conversation, plusieurs fois et dans des phrases différentes. Ils peuvent réveiller quelqu'un.</p>`,
+    () => `<h1>Écoute les autres</h1><p>Un mot t'intrigue, ou revient souvent ? Essaie-le, avec le prénom de la personne qui l'a dit. Un souvenir peut remonter, ou un objet au fond de ta poche.</p><p><b>Tout ce que tu trouves n'est pas vrai.</b></p>`,
     () => `<h1>Les invités</h1><p>L'un de ces noms est peut-être le tien.</p><p>${E().liste.map(esc).join('<br>')}</p>`,
     () => `<h1>${esc(E().question)}</h1><p>${E().sansCartes ? "Retrouve ton nom. Des cartes t'arriveront au fil de la soirée : montre-les à tous, ou garde-les pour toi." : 'Retrouve ton nom, puis cherche les cartes cachées et entre leur mot.'}</p><p><b>Tant que l'enquête n'est pas finie, le coupable, c'est peut-être toi.</b></p>`];
 
