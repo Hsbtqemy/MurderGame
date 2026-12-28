@@ -198,6 +198,11 @@ const place = () => {
 const retardataire = () => E.ouvert ? '' : `<details id="d-inviter" class="inviter"><summary>Inviter un retardataire</summary><p class="code">${E.code}</p>${invitation()}${code()}${place()}</details>`;
 const code = () => { const q = qr(lien()); return q ? `<div class="scan">${q}<p>À scanner avec l'appareil photo</p></div>` : ''; };
 
+/** Le PIN s'entre avec le clavier numérique. La clé longue reste possible, si le PIN est bloqué ou oublié. */
+const champOrga = (id, pin) => pin ? `<label for="${id}">Code PIN</label><input type="text" id="${id}" class="pin" inputmode="numeric" autocomplete="off" autocapitalize="off" spellcheck="false">${cleLongue(id)}`
+  : `<label for="${id}">Clé d'organisateur</label><input type="text" id="${id}" autocomplete="off" autocapitalize="off" spellcheck="false">`;
+const cleLongue = id => `<button type="button" class="secours" data-cle="${id}">Utiliser la clé longue</button>`;
+
 /* ---------- Écrans ---------- */
 const V = {
   charge: () => `<p class="soft" style="margin-top:40vh;text-align:center">Connexion…</p>`,
@@ -208,15 +213,15 @@ const V = {
     <form id="f-code-partie" class="pile"><label for="i-partie">Code</label><input type="text" id="i-partie" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false"><button class="go">Rejoindre</button></form>
     ${creer ? `<h2>Créer une partie</h2><form id="f-creer" class="pile"><label for="i-hist">Histoire</label><select id="i-hist">${l.map(s => `<option value="${esc(s.id)}">${esc(s.titre)}, ${s.min} à ${s.max} joueurs</option>`).join('')}</select>${(a?.fermees ?? []).map(f => `<p class="err">L'histoire « ${esc(f.nom)} » ne s'ouvre pas. ${f.cle ? 'Elle est scellée pour une autre clé que celle de ce serveur : <a href="/sceau">envoie la clé actuelle</a> à son auteur.' : 'Son fichier est abîmé, ou contient une erreur : demande-en un autre à son auteur.'}</p>`).join('')}
     <label for="i-nom">Ton prénom</label><input type="text" id="i-nom" maxlength="20" autocomplete="given-name">
-    ${a?.cle ? '<label for="i-cle">Clé d\'organisateur</label><input type="text" id="i-cle" autocomplete="off" autocapitalize="off" spellcheck="false">' : ''}
+    ${a?.cle ? champOrga('i-cle', a.pin) : ''}
     <label class="chk"><input type="checkbox" id="i-joue" checked><span>Je joue aussi</span></label>
     <label class="chk"><input type="checkbox" id="i-essai"><span>Partie d'essai, avec des joueurs fictifs</span></label>
     ${erreur()}<button class="go">Créer</button></form>
-    ${!a?.cle ? '' : installer ? `<h2>Installer une histoire</h2><form id="f-histoire" class="pile"><label for="i-fichier">Fichier scellé</label><input type="file" id="i-fichier"><label for="i-cle2">Clé d'organisateur</label><input type="text" id="i-cle2" autocomplete="off" autocapitalize="off" spellcheck="false"><p class="err" role="status"></p><button class="ice">Installer</button></form>` : '<button class="line" id="b-installer" style="width:100%;margin-top:24px">Installer une histoire</button>'}` : `${erreur()}<button class="line" id="b-creer" style="width:100%;margin-top:24px">Créer une partie</button>`}`;
+    ${!a?.cle ? '' : installer ? `<h2>Installer une histoire</h2><form id="f-histoire" class="pile"><label for="i-fichier">Fichier scellé</label><input type="file" id="i-fichier">${champOrga('i-cle2', a.pin)}<p class="err" role="status"></p><button class="ice">Installer</button></form>` : '<button class="line" id="b-installer" style="width:100%;margin-top:24px">Installer une histoire</button>'}` : `${erreur()}<button class="line" id="b-creer" style="width:100%;margin-top:24px">Créer une partie</button>`}`;
   },
   rejoindre: () => `${infos.couverture ? `<img class="hero" src="${esc(infos.couverture)}" alt="">` : ''}<h1 style="margin-top:22px">${esc(infos.titre)}</h1><p style="margin-top:12px">${esc(infos.intro)}</p>
     <form id="f-join"><label for="i-name">Ton prénom</label><input type="text" id="i-name" maxlength="20" autocomplete="given-name">${erreur()}<button class="go">Rejoindre la partie</button></form>
-    <h2>Tu as changé de téléphone ?</h2><form id="f-acces"><label for="i-acces">Code d'accès</label><div class="row"><input type="text" id="i-acces" autocomplete="off"><button class="ice">Reprendre</button></div></form>`,
+    <h2>Tu as changé de téléphone ?</h2><form id="f-acces"><label for="i-acces">${infos.pin ? "Code d'accès, ou PIN de l'organisateur" : "Code d'accès"}</label><div class="row"><input type="text" id="i-acces" autocomplete="off"${infos.pin ? ' inputmode="numeric"' : ''}><button class="ice">Reprendre</button></div>${infos.pin ? cleLongue('i-acces') : ''}</form>`,
   salle: () => {
     const n = E.salle.filter(m => m.joue).length;
     return `<h1 style="margin:24px 0 8px">Salle d'attente</h1>${E.toi.orga ? '<p>Invite les autres avec le lien, le QR code ou ce code.</p>' : ''}<p class="code">${E.code}</p><div class="inviter">${invitation()}${E.toi.orga ? code() : `<details id="d-qr"><summary>QR code</summary>${code()}</details>`}</div><p class="soft">Sans le lien : ${esc(location.host)}, puis le code.</p><p class="stat" style="margin-top:20px">${s(n, 'joueur')}, de ${E.min} à ${E.max}</p>
@@ -307,7 +312,7 @@ const URGENCES = {
 const urgence = () => {
   const o = E.orga, amn = estAmnesie(), oui = { lever: amn && !E.ouvert, reveil: amn && !E.ouvert, cartes: o.reste > 0 && !E.ouvert, tour: amn && o.tour && !o.tour.possible, fin: !E.pourTous };
   return `<details id="d-urgence" class="urgence"><summary>Urgence</summary>${Object.keys(URGENCES).filter(k => oui[k]).map(k => `<p>${URGENCES[k][0]}</p><button class="line" data-urgence="${k}">${confirmer('u' + k, URGENCES[k][1], k === 'fin' ? 'Confirmer, la partie sera finie' : 'Confirmer')}</button>`).join('')}
-    <p><b>Un joueur est coincé ?</b> ${amn ? '« Envoyer un souvenir », à côté de son prénom.' : 'Révèle un indice à tous.'}</p><p><b>Un joueur est parti ?</b> « Absent », à côté de son prénom.</p><p><b>Un téléphone est perdu ?</b> « Nouveau téléphone », à côté du prénom. Si c'est le tien, ouvre la partie ailleurs et entre ta clé d'organisateur comme code d'accès.</p></details>`;
+    <p><b>Un joueur est coincé ?</b> ${amn ? '« Envoyer un souvenir », à côté de son prénom.' : 'Révèle un indice à tous.'}</p><p><b>Un joueur est parti ?</b> « Absent », à côté de son prénom.</p><p><b>Un téléphone est perdu ?</b> « Nouveau téléphone », à côté du prénom. Si c'est le tien, ouvre la partie ailleurs et entre ton PIN, ou ta clé d'organisateur, comme code d'accès.</p></details>`;
 };
 
 /* ---------- Carnet ---------- */
@@ -434,7 +439,7 @@ document.addEventListener('submit', async e => {
   if (f === 'f-code-partie') { if (v('#i-partie')) location.href = '/p/' + encodeURIComponent(v('#i-partie').toUpperCase()); return; }
   if (f === 'f-creer') {
     try { const r = await requete('/api/parties', { scenario: v('#i-hist'), nom: v('#i-nom'), cle: v('#i-cle'), joue: $('#i-joue').checked, essai: $('#i-essai').checked }); location.href = '/p/' + r.code; }
-    catch (x) { $('#f-creer .err').textContent = x.message; }
+    catch (x) { $('#f-creer .err[role=status]').textContent = x.message; }
     return;
   }
   if (f === 'f-histoire') {
@@ -509,6 +514,7 @@ document.addEventListener('click', async e => {
   // Premier appui : le bouton demande confirmation. Second appui : on agit.
   const certain = cle => { if (avant === cle) return true; sur = cle; return false; };
   if (d.tab) { if (tab === 'enq' && sub === 'ind') lireNotes(); tab = d.tab; help = null; pick = null; haut = 1; }
+  else if (d.cle) { const c = $('#' + d.cle); c.inputMode = 'text'; c.classList.remove('pin'); c.value = ''; b.hidden = true; const l = $(`label[for=${d.cle}]`); l.textContent = "Clé d'organisateur"; c.focus(); return; }
   else if (d.share) await agir('partager', { mot: d.share });
   else if (d.wrong) { K.wrong[d.wrong] = !K.wrong[d.wrong]; note = true; }
   else if (d.help) help = help === d.help ? null : d.help;

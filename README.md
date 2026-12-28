@@ -58,11 +58,12 @@ sudo certbot --nginx -d jeu.example.fr
 - **Partie bloquée** : « Organiser », tout en bas, « Urgence ». Tu peux lever les attentes, rendre les souvenirs, montrer toutes les cartes, lancer un tour pour se dévoiler ou donner la solution à tous. Chaque geste demande une confirmation.
 - **Se dévoiler** (mode amnésie) : « Organiser » signale quand un tour est possible. Tu le lances et le termines, pendant une scène ou un entracte.
 - **Jouer en scènes** (mode amnésie) : choisis « En scènes » dans « Déroulé » avant de lancer. Tu termines chaque scène et lances la suivante depuis « Organiser ». Pendant l'entracte, les attentes sont figées, et les lettres du corbeau et les coups du coupable sont bloqués.
-- **Installer une histoire scellée** : sur la page d'accueil, « Créer une partie » puis « Installer une histoire ». Il faut `CLE_ORGA`. L'histoire s'installe sans se montrer. Une fois une partie créée, son texte est en clair dans `donnees/parties/` : n'ouvre pas ces fichiers si tu joues.
+- **Installer une histoire scellée** : sur la page d'accueil, « Créer une partie » puis « Installer une histoire ». Il faut le PIN, ou `CLE_ORGA`. L'histoire s'installe sans se montrer. Une fois une partie créée, son texte est en clair dans `donnees/parties/` : n'ouvre pas ces fichiers si tu joues.
 - **Clé du serveur** : `donnees/sceau.json` ouvre les histoires scellées. Ne la partage pas, et garde-la avec tes sauvegardes.
 - **Ajouter une histoire** : la copier dans `donnees/scenarios/`, puis `docker compose restart`. Une partie garde l'histoire telle qu'elle était à sa création.
 - **Sauvegarder** : `sudo tar czf jeu-$(date +%F).tar.gz donnees`. Tout l'état est dans ce dossier.
 - **Restaurer** : `docker compose down && sudo tar xzf jeu-DATE.tar.gz && docker compose up -d`, depuis le dossier du jeu.
+- **Choisir un PIN** : `sudo docker compose exec jeu node outils/pin.js`. Il remplace `CLE_ORGA` partout, tout de suite. Relancer la commande le change et oublie les téléphones reconnus ; avec `--retirer`, la clé est de nouveau demandée. Après 5 erreurs, un téléphone attend 15 minutes. Après 20 erreurs en un jour, tous téléphones confondus, seuls les téléphones où le PIN a déjà servi peuvent encore l'utiliser. `CLE_ORGA` marche toujours en secours, si elle fait au moins 16 caractères.
 - **`CLE_ORGA`** : sans le signe `$`, que Docker interpréterait dans `.env`.
 - **Partie d'essai à plus de six onglets** : ajoute `http2` à la ligne `listen 443 ssl` que certbot a écrite, sinon le septième onglet ne charge pas.
-- **Organisateur sans téléphone** : ouvrir le lien de la partie et entrer `CLE_ORGA` comme code d'accès.
+- **Organisateur sans téléphone** : ouvrir le lien de la partie et entrer le PIN, ou `CLE_ORGA`, comme code d'accès.
