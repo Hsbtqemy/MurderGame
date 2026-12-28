@@ -69,6 +69,9 @@ Deux par personnage, ni plus ni moins.
 
 - `sensation` se lit au départ, puis `crans` va du plus trouble au net. Un voisin fait gagner un cran, le cœur deux.
 - Il faut au moins un mot au cœur et deux voisins, trois de préférence.
+- **Choisis des mots qu'on remarque.** Les joueurs doivent repérer le mot à l'oreille pour penser à l'essayer. « Nuit », « clé » ou « soupe » passent inaperçus : préfère un mot concret, facile à placer mais un peu inattendu, comme « lanterne ». Évite les mots que l'on confond à l'oreille, comme « thym » et « teint ».
+- Donne à chaque souvenir au moins un mot qui attire l'oreille, mais pas seulement cela : si tous les mots sonnaient bizarre, il suffirait de noter les mots étranges.
+- Les mots ordinaires écartés vont bien dans `themes` : ils répondent « C'est proche ».
 - `trompeurs` est facultatif.
 - Tous ces mots sont confiés aux joueurs. Réutilise-les d'un personnage à l'autre : environ 4 mots par joueur au total. Un joueur ne reçoit jamais un mot qui touche ses propres souvenirs, donc un mot ne doit pas toucher tout le monde.
 - Les identifiants ne sont jamais envoyés aux téléphones.
