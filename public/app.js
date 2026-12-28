@@ -86,7 +86,7 @@ async function charger() {
 }
 async function perdu() {
   source?.close(); source = null; ecran = 'charge'; E = null; K = null; wiz = null; decouverte = false; draw(1);
-  try { infos = await requete(adresse('')); ecran = 'rejoindre'; } catch (e) { if (e.code === 404) ecran = 'absente'; else setTimeout(() => { if (ecran === 'charge') perdu(); }, 4000); }
+  try { infos = await requete(adresse('')); ecran = infos.etape === 'abandon' ? 'abandon' : 'rejoindre'; } catch (e) { if (e.code === 404) ecran = 'absente'; else setTimeout(() => { if (ecran === 'charge') perdu(); }, 4000); }
   draw(1);
 }
 
@@ -155,6 +155,9 @@ async function envoyerCarnet(depart = false) {
 
 /* ---------- Petits morceaux ---------- */
 const P = id => E.table.find(p => p.id === id), nom = id => esc(P(id)?.nom), prenom = id => esc(P(id)?.nom.split(' ')[0]);
+/** Dans les histoires où chacun joue un personnage, on choisit d'après un nom que personne ne porte à la table : le prénom du joueur le suit partout. */
+const joue = id => { const j = P(id)?.joueur; return j ? `joué par ${esc(j)}` : ''; }, nomJoue = id => [nom(id), joue(id)].filter(Boolean).join(', ');
+const prenoms = id => [prenom(id), esc(P(id)?.joueur)].filter(Boolean).join('<br>');
 const autres = () => E.table.filter(p => p.id !== E.moi?.id);
 const face = id => { const p = P(id); return p.portrait ? `<img class="face" src="${esc(p.portrait)}" alt="">` : `<span class="face" aria-hidden="true">${esc(p.nom[0])}</span>`; };
 const heure = t => {
@@ -176,6 +179,7 @@ const confirmer = (cle, t, oui) => sur === cle ? oui : t;
 const WIZ = [
   () => `<h1>Ton personnage t'attend</h1><p>À lire seul.</p>`,
   m => `<div class="big-face">${face(m.id)}</div><h1>${nom(m.id)}</h1><p><b>${esc(P(m.id).metier)}</b></p><p>${esc(m.bio)}</p>`,
+  m => { const p = P(m.id); return `<h1>Présente-toi aux autres</h1><div class="paper"><p>« Je suis ${esc(p.nom)}, ${esc(p.metier[0].toLowerCase() + p.metier.slice(1))}. »</p></div><p>Ton nom et ton métier ne sont pas secrets. Retiens aussi qui joue qui : l'onglet Table te le rappelle.</p>`; },
   m => `<h1>Comment le jouer</h1><p>${esc(m.jeu)}</p><h3>À montrer aux autres</h3><p>${esc(m.montrer)}</p>`,
   m => `<h1>Ton secret</h1><p>${esc(m.secret)}</p><h3>Ta nuit</h3><p>${esc(m.nuit)}</p>`,
   () => `<h1>Tes relations</h1>${relations()}`,
@@ -207,6 +211,7 @@ const cleLongue = id => `<button type="button" class="secours" data-cle="${id}">
 const V = {
   charge: () => `<p class="soft" style="margin-top:40vh;text-align:center">Connexion…</p>`,
   absente: () => `<h1 style="margin:32px 0 16px">Partie introuvable</h1><a class="btn" href="/">Retour</a>`,
+  abandon: () => `<h1 style="margin:32px 0 16px">Partie abandonnée</h1><p>L'organisation a arrêté la partie. La solution reste secrète.</p><p style="margin-top:20px"><a class="btn" href="/">Retour à l'accueil</a></p>`,
   accueil: () => {
     const a = accueil, l = a?.scenarios ?? [];
     return `<h1 style="margin:40px 0 24px">Rejoindre une partie</h1>
@@ -226,7 +231,7 @@ const V = {
     const n = E.salle.filter(m => m.joue).length;
     return `<h1 style="margin:24px 0 8px">Salle d'attente</h1>${E.toi.orga ? '<p>Invite les autres avec le lien, le QR code ou ce code.</p>' : ''}<p class="code">${E.code}</p><div class="inviter">${invitation()}${E.toi.orga ? code() : `<details id="d-qr"><summary>QR code</summary>${code()}</details>`}</div><p class="soft">Sans le lien : ${esc(location.host)}, puis le code.</p><p class="stat" style="margin-top:20px">${s(n, 'joueur')}, de ${E.min} à ${E.max}</p>
     <ul>${E.salle.map(m => `<li class="lk"><i class="${m.enLigne ? 'on' : 'off'}"></i><span>${esc(m.nom)}${m.orga ? ' <span class="soft">organise</span>' : ''}${m.enLigne ? '' : ' <span class="soft">déconnecté</span>'}</span>${E.toi.orga && m.id !== E.toi.id ? `<button data-retirer="${m.id}">${confirmer('r' + m.id, 'Retirer', 'Confirmer')}</button>` : ''}</li>`).join('')}</ul>${erreur()}
-    ${E.toi.orga ? `${E.essai && n < E.max ? '<button class="line" id="b-fictif" style="width:100%;margin-bottom:12px">Ajouter un joueur fictif</button>' : ''}${E.mode === 'amnesie' && n < E.max ? `<label for="i-attendus">Retardataires attendus</label><p class="soft">Leurs noms seront dans la liste des invités dès le début.</p><select id="i-attendus" data-garde style="margin-bottom:12px">${Array.from({ length: E.max - n + 1 }, (_, i) => `<option value="${i}">${i || 'Aucun'}</option>`).join('')}</select>` : ''}${E.mode === 'amnesie' ? '<label for="i-deroule">Déroulé</label><select id="i-deroule" data-garde style="margin-bottom:12px"><option value="continu">En continu</option><option value="scenes">En scènes, avec des entractes</option></select>' : ''}<button class="go" id="b-launch" ${n < E.min ? 'disabled' : ''}>Lancer la partie</button><p style="margin-top:12px"><a class="btn" href="/p/${E.code}/cartes" target="_blank">Cartes à imprimer</a></p>` : `<p class="soft">En attente du lancement</p>`}`;
+    ${E.toi.orga ? `${E.essai && n < E.max ? '<button class="line" id="b-fictif" style="width:100%;margin-bottom:12px">Ajouter un joueur fictif</button>' : ''}${E.mode === 'amnesie' && n < E.max ? `<label for="i-attendus">Retardataires attendus</label><p class="soft">Leurs noms seront dans la liste des invités dès le début.</p><select id="i-attendus" data-garde style="margin-bottom:12px">${Array.from({ length: E.max - n + 1 }, (_, i) => `<option value="${i}">${i || 'Aucun'}</option>`).join('')}</select>` : ''}${E.mode === 'amnesie' ? '<label for="i-deroule">Déroulé</label><select id="i-deroule" data-garde style="margin-bottom:12px"><option value="continu">En continu</option><option value="scenes">En scènes, avec des entractes</option></select>' : ''}<button class="go" id="b-launch" ${n < E.min ? 'disabled' : ''}>Lancer la partie</button><p style="margin-top:12px"><a class="btn" href="/p/${E.code}/cartes" target="_blank">Cartes à imprimer</a></p><p style="margin-top:12px"><button class="line" data-urgence="abandon" style="width:100%">${confirmer('uabandon', URGENCES.abandon[1], 'Confirmer, la fermer pour tous')}</button></p>` : `<p class="soft">En attente du lancement</p>`}`;
   },
   moi: () => {
     const m = E.moi, c = P(m.id);
@@ -248,12 +253,12 @@ const V = {
     ${g.reconnus.length ? `<p><b>Reconnu : ${g.reconnus.map(nom).join(', ')}.</b> ${esc(g.secret)}</p>` : ''}
     <form id="f-sign"><label for="i-sign">Mot de passe reçu</label><div class="row"><input type="text" id="i-sign" data-garde autocomplete="off" autocapitalize="characters" spellcheck="false"><button>Vérifier</button></div></form></div>
     ${hd('h2', 'ally', 'Alliance')}
-    ${m.offres.map(i => `<div class="paper"><h3>${nom(i)} te propose une alliance</h3><div class="row"><button class="go" style="flex:1" data-yes="${i}">Accepter</button><button class="line" style="flex:1" data-no="${i}">Refuser</button></div></div>`).join('')}
+    ${m.offres.map(i => `<div class="paper"><h3>${nomJoue(i)}, te propose une alliance</h3><div class="row"><button class="go" style="flex:1" data-yes="${i}">Accepter</button><button class="line" style="flex:1" data-no="${i}">Refuser</button></div></div>`).join('')}
     ${al.map(i => `<div class="pers">${face(i)}<div><h3>${nom(i)}</h3><p>${m.allies[i] === 2 ? 'Trahison secrète' : 'Indices partagés'}</p></div>${m.allies[i] === 1 ? `<button class="line full" data-bet="${i}">${confirmer('t' + i, 'Trahir en secret', 'Confirmer la trahison')}</button>` : ''}</div>`).join('')}
-    ${loyal ? '' : m.envoyees.length ? `<div class="row"><p style="flex:1;margin:0">Proposition envoyée à ${m.envoyees.map(nom).join(', ')}</p><button id="a-annuler">Annuler</button></div>` : possibles.length ? `<label for="i-ally">Proposer à</label><div class="row"><select id="i-ally" data-garde style="flex:1 1 150px;width:auto">${possibles.map(p => `<option value="${p.id}">${esc(p.nom)}</option>`).join('')}</select><button class="ice" id="a-send">Proposer</button></div>` : ''}
+    ${loyal ? '' : m.envoyees.length ? `<div class="row"><p style="flex:1;margin:0">Proposition envoyée à ${m.envoyees.map(nom).join(', ')}</p><button id="a-annuler">Annuler</button></div>` : possibles.length ? `<label for="i-ally">Proposer à</label><div class="row"><select id="i-ally" data-garde style="flex:1 1 100%">${possibles.map(p => `<option value="${p.id}">${nomJoue(p.id)}</option>`).join('')}</select><button class="ice" id="a-send">Proposer</button></div>` : ''}
     ${hd('h2', 'ruse', 'Tromperies et défis')}<ul>${m.missions.map((x, i) => chk('miss', i, x.texte, x.fait)).join('')}</ul>
     ${hd('h2', 'deno', 'Dénoncer un mot')}
-    ${libres.length ? `<form id="f-deno"><label for="i-dw">Un seul essai par personne</label><div class="row"><select id="i-dw" data-garde style="flex:1 1 150px;width:auto">${libres.map(p => `<option value="${p.id}">${esc(p.nom)}</option>`).join('')}</select><input type="text" id="i-dm" data-garde aria-label="Le mot entendu" autocomplete="off" placeholder="Le mot entendu"><button class="ice">Dénoncer</button></div></form>` : '<p>Tous les essais sont faits</p>'}`;
+    ${libres.length ? `<form id="f-deno"><label for="i-dw">Un seul essai par personne</label><div class="row"><select id="i-dw" data-garde style="flex:1 1 100%">${libres.map(p => `<option value="${p.id}">${nomJoue(p.id)}</option>`).join('')}</select><input type="text" id="i-dm" data-garde aria-label="Le mot entendu" autocomplete="off" placeholder="Le mot entendu"><button class="ice">Dénoncer</button></div></form>` : '<p>Tous les essais sont faits</p>'}`;
   },
   enq: () => {
     const tete = `<h1 style="margin:24px 0 16px">L'enquête</h1><div class="seg two" role="group" aria-label="Partie de l'enquête">${[['ind', 'Indices'], ['car', 'Carnet']].map(([v, t]) => `<button data-sub="${v}" aria-pressed="${sub === v}">${t}</button>`).join('')}</div>`;
@@ -273,7 +278,7 @@ const V = {
     if (E.fin) return V.fin();
     const m = E.moi, choix = pick ?? m.accuse;
     return `<h1 style="margin:24px 0 8px">${esc(E.question)}</h1>${E.ouvert ? '<p class="stat">Accuse pour lire le dénouement</p>' : ''}
-    <div class="pick" role="group" aria-label="Suspects">${autres().map(p => `<button data-acc="${p.id}" aria-pressed="${choix === p.id}">${face(p.id)}${esc(p.nom)}</button>`).join('')}</div>
+    <div class="pick" role="group" aria-label="Suspects">${autres().map(p => `<button data-acc="${p.id}" aria-pressed="${choix === p.id}">${face(p.id)}${nom(p.id)}<small>${joue(p.id)}</small></button>`).join('')}</div>
     ${dossier(choix)}<label for="i-why">Ce qui t'a convaincu</label><textarea id="i-why" rows="3" placeholder="Un indice, un mensonge, un regard">${esc(K.why)}</textarea>${erreur()}
     <button class="go" id="b-seal">${m.accuse ? 'Modifier mon accusation' : 'Sceller mon accusation'}</button>${m.accuse ? `<p style="margin-top:14px">Accusation scellée : <b>${nom(m.accuse)}</b></p>` : ''}`;
   },
@@ -308,10 +313,12 @@ const URGENCES = {
   reveil: ["Personne ne retrouve qui il est", 'Rendre tous leurs souvenirs', 'reveilTotal', {}],
   cartes: ['Des cartes sont perdues', 'Montrer toutes les cartes à tous', 'reveler', { tout: true }],
   tour: ['Il est temps de se dévoiler', 'Lancer le tour maintenant', 'tour', { on: true, force: true }],
-  fin: ['Il faut terminer', 'Donner la solution à tous', 'denouement', { force: true }] };
+  fin: ['Il faut terminer', 'Donner la solution à tous', 'denouement', { force: true }],
+  abandon: ['Vous arrêtez là', 'Abandonner la partie', 'abandonner', {}] };
+const ABANDON = 'Confirmer, la fermer pour tous sans la solution';
 const urgence = () => {
-  const o = E.orga, amn = estAmnesie(), oui = { lever: amn && !E.ouvert, reveil: amn && !E.ouvert, cartes: o.reste > 0 && !E.ouvert, tour: amn && o.tour && !o.tour.possible, fin: !E.pourTous };
-  return `<details id="d-urgence" class="urgence"><summary>Urgence</summary>${Object.keys(URGENCES).filter(k => oui[k]).map(k => `<p>${URGENCES[k][0]}</p><button class="line" data-urgence="${k}">${confirmer('u' + k, URGENCES[k][1], k === 'fin' ? 'Confirmer, la partie sera finie' : 'Confirmer')}</button>`).join('')}
+  const o = E.orga, amn = estAmnesie(), oui = { lever: amn && !E.ouvert, reveil: amn && !E.ouvert, cartes: o.reste > 0 && !E.ouvert, tour: amn && o.tour && !o.tour.possible, fin: !E.pourTous, abandon: !E.ouvert };
+  return `<details id="d-urgence" class="urgence"><summary>Urgence</summary>${Object.keys(URGENCES).filter(k => oui[k]).map(k => `<p>${URGENCES[k][0]}</p><button class="line" data-urgence="${k}">${confirmer('u' + k, URGENCES[k][1], k === 'fin' ? 'Confirmer, la partie sera finie' : k === 'abandon' ? ABANDON : 'Confirmer')}</button>`).join('')}
     <p><b>Un joueur est coincé ?</b> ${amn ? '« Envoyer un souvenir », à côté de son prénom.' : 'Révèle un indice à tous.'}</p><p><b>Un joueur est parti ?</b> « Absent », à côté de son prénom.</p><p><b>Un téléphone est perdu ?</b> « Nouveau téléphone », à côté du prénom. Si c'est le tien, ouvre la partie ailleurs et entre ton PIN, ou ta clé d'organisateur, comme code d'accès.</p></details>`;
 };
 
@@ -336,13 +343,13 @@ const dossier = i => {
 const CV = {
   gens: () => autres().map(({ id: i }) => {
     const l = K.notes.filter(n => n.who.includes(i)), o = open1 === i;
-    return `<div class="pers">${face(i)}<div class="row"><div><h3>${nom(i)}</h3><p>${[l.length ? s(l.length, 'note') : '', ...tagsDe(i)].filter(Boolean).join(', ')}</p></div><button data-open="${i}" aria-expanded="${o}" aria-label="${o ? 'Fermer' : 'Ouvrir'} la page de ${nom(i)}">${o ? 'Fermer' : 'Ouvrir'}</button></div>${o ? `<div class="full">${estAmnesie() ? hypothese(i) : ''}${avis(i)}<div class="chips" role="group" aria-label="Ce que tu as remarqué">${TAGS.map(t => `<button data-tag="${i}|${t}" aria-pressed="${!!K.tags[i]?.[t]}">${t}</button>`).join('')}</div>${liste(l, '')}<button class="line" style="width:100%" data-note="who|${i}">Noter</button></div>` : ''}</div>`;
+    return `<div class="pers">${face(i)}<div class="row"><div><h3>${nom(i)}</h3><p>${[joue(i), l.length ? s(l.length, 'note') : '', ...tagsDe(i)].filter(Boolean).join(', ')}</p></div><button data-open="${i}" aria-expanded="${o}" aria-label="${o ? 'Fermer' : 'Ouvrir'} la page de ${nom(i)}">${o ? 'Fermer' : 'Ouvrir'}</button></div>${o ? `<div class="full">${estAmnesie() ? hypothese(i) : ''}${avis(i)}<div class="chips" role="group" aria-label="Ce que tu as remarqué">${TAGS.map(t => `<button data-tag="${i}|${t}" aria-pressed="${!!K.tags[i]?.[t]}">${t}</button>`).join('')}</div>${liste(l, '')}<button class="line" style="width:100%" data-note="who|${i}">Noter</button></div>` : ''}</div>`;
   }).join(''),
   quest: () => `<p class="stat">${E.questions.filter((_, i) => K.goal[i]).length} sur ${E.questions.length} questions résolues</p>` + E.questions.map((t, i) => `<div class="step"><ul>${chk('goal', i, t, K.goal[i])}</ul><input type="text" id="ans-${i}" data-ans="${i}" aria-label="Ta réponse" placeholder="Ta réponse" autocomplete="off" value="${esc(K.ans[i] || '')}">${liste(K.notes.filter(n => n.q === i))}<button class="line" style="width:100%;margin-top:10px" data-note="q|${i}">Noter</button></div>`).join(''),
   liens: () => {
     // Au-delà de 8, le cercle devient un ovale en hauteur pour que les portraits ne se touchent pas.
     const c = E.table.map(p => p.id), grand = c.length > 8, H = grand ? 133 : 100, pos = Object.fromEntries(c.map((i, n) => { const a = n / c.length * 2 * Math.PI - Math.PI / 2; return [i, grand ? [50 + 41 * Math.cos(a), 65 + 54 * Math.sin(a)] : [50 + 39 * Math.cos(a), 48 + 38 * Math.sin(a)]]; })), L = K.links.filter(l => pos[l.a] && pos[l.b]);
-    return `${from || L.length ? '' : '<p class="soft">Touche deux personnes</p>'}<div id="web" class="${grand ? 'dense' : ''}${c.length > 10 ? ' plein' : ''}"><svg viewBox="0 0 100 ${H}" aria-hidden="true"><defs>${Object.entries(LINKS).map(([k, [, f]]) => `<marker id="m-${k}" viewBox="0 0 6 6" refX="5" refY="3" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0l6 3-6 3z" fill="${f}"/></marker>`).join('')}</defs>${L.map(l => { const [x, y] = pos[l.a], [u, v] = pos[l.b], d = Math.hypot(u - x, v - y), g = Math.min(11, d / 3) / d, dx = (u - x) * g, dy = (v - y) * g, ox = -(v - y) / d * 1.6, oy = (u - x) / d * 1.6; return `<path d="M${x + dx + ox} ${y + dy + oy}L${u - dx + ox} ${v - dy + oy}" stroke="${LINKS[l.k][1]}" stroke-width="1" marker-end="url(#m-${l.k})"/>`; }).join('')}</svg>${c.map(i => `<button data-web="${i}" aria-pressed="${from === i || to === i}" style="left:${pos[i][0]}%;top:${pos[i][1] / H * 100}%">${face(i)}<span>${prenom(i)}</span></button>`).join('')}</div>
+    return `${from || L.length ? '' : '<p class="soft">Touche deux personnes</p>'}<div id="web" class="${grand ? 'dense' : ''}${c.length > 10 ? ' plein' : ''}"><svg viewBox="0 0 100 ${H}" aria-hidden="true"><defs>${Object.entries(LINKS).map(([k, [, f]]) => `<marker id="m-${k}" viewBox="0 0 6 6" refX="5" refY="3" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0l6 3-6 3z" fill="${f}"/></marker>`).join('')}</defs>${L.map(l => { const [x, y] = pos[l.a], [u, v] = pos[l.b], d = Math.hypot(u - x, v - y), g = Math.min(11, d / 3) / d, dx = (u - x) * g, dy = (v - y) * g, ox = -(v - y) / d * 1.6, oy = (u - x) / d * 1.6; return `<path d="M${x + dx + ox} ${y + dy + oy}L${u - dx + ox} ${v - dy + oy}" stroke="${LINKS[l.k][1]}" stroke-width="1" marker-end="url(#m-${l.k})"/>`; }).join('')}</svg>${c.map(i => `<button data-web="${i}" aria-pressed="${from === i || to === i}" style="left:${pos[i][0]}%;top:${pos[i][1] / H * 100}%">${face(i)}<span>${prenoms(i)}</span></button>`).join('')}</div>
     ${from && to ? `<h3>${nom(from)}…</h3><div class="chips">${Object.entries(LINKS).map(([k, [t]]) => `<button data-link="${k}">${t}</button>`).join('')}</div><p>…${nom(to)}</p>` : from ? `<p><b>${nom(from)}</b>, et qui d'autre ?</p>` : ''}
     <ul>${K.links.map((l, n) => pos[l.a] && pos[l.b] ? `<li class="lk"><i style="background:${LINKS[l.k][1]}"></i><span>${nom(l.a)} <b>${LINKS[l.k][0]}</b> ${nom(l.b)}</span><button data-unlink="${n}" aria-label="Retirer ce lien">Retirer</button></li>` : '').join('')}</ul>`;
   },
@@ -351,7 +358,7 @@ const carnet = () => {
   const d = K.draft, k = E.moi.indices;
   return `${!comp && !d.x ? `<button class="go" id="n-new">Nouvelle note</button>${erreur()}` : `<form id="f-note" class="paper"><h3>${d.id ? 'Modifier la note' : 'Nouvelle note'}</h3><div class="chips" role="group" aria-label="Type de note">${KINDS.map(t => `<button type="button" data-kind="${t}" aria-pressed="${d.k === t}">${t}</button>`).join('')}</div>
   <textarea id="i-note" rows="2" aria-label="Ta note" placeholder="Ta note" maxlength="1000">${esc(d.x)}</textarea>
-  <p class="lab">À propos de</p><div class="faces" role="group" aria-label="Personnes concernées">${autres().map(({ id: i }) => `<button type="button" data-who="${i}" aria-pressed="${d.who.includes(i)}">${face(i)}<span>${prenom(i)}</span></button>`).join('')}</div>
+  <p class="lab">À propos de</p><div class="faces" role="group" aria-label="Personnes concernées">${autres().map(({ id: i }) => `<button type="button" data-who="${i}" aria-pressed="${d.who.includes(i)}">${face(i)}<span>${prenoms(i)}</span></button>`).join('')}</div>
   <label for="i-nq">Question</label><select id="i-nq"><option value="">Aucune</option>${E.questions.map((t, i) => `<option value="${i}" ${d.q === i ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>
   ${k.length ? `<label for="i-nc" style="margin-top:12px">Indice</label><select id="i-nc"><option value="">Aucun</option>${k.map(i => `<option value="${esc(i.mot)}" ${d.c === i.mot ? 'selected' : ''}>${esc(i.titre)}</option>`).join('')}</select>` : ''}
   ${erreur()}<button class="go">${d.id ? 'Enregistrer' : 'Ajouter au carnet'}</button><button type="button" class="line" id="n-cancel" style="width:100%;margin-top:8px">Annuler</button></form>`}
