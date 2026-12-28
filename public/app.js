@@ -1,6 +1,7 @@
 // Interface d'un joueur. E = ce que le serveur nous envoie (jamais les secrets des autres), K = le carnet, qui n'appartient qu'à nous.
 import { amnesie } from './amnesie.js';
 import { qr } from './qr.js';
+import { guideJoueur, guideOrga } from './guide.js';
 const $ = q => document.querySelector(q);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const s = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`;
@@ -30,7 +31,17 @@ const RULES = {
   signe: 'Fais le signe discrètement. Si quelqu\'un y répond, échangez vos mots de passe et entre le sien ici.',
   ally: 'Un seul allié à la fois. Vous partagez les indices que vous trouvez. Si tu trahis, tu reçois encore les siens, mais les tiens ne partent plus.',
   ruse: "À réussir en vrai, sans dire que c'est une mission. Coche quand c'est fait.",
-  deno: "Chacun a un mot à placer. Un mot sonne faux ? Dénonce-le avant qu'il soit validé." };
+  deno: "Chacun a un mot secret à glisser dans la conversation. Un mot sonne faux ? Choisis qui l'a dit, et écris-le. Fais vite : au bout de cinq minutes, c'est trop tard.",
+  face: "Isole-toi avec quelqu'un. Si vos passés se croisent, une scène revient, et chacun n'en lit que la moitié. Comparez, ou mentez. Un seul par personne, puis il faut attendre." };
+
+/* ---------- Guide ---------- */
+/** Les règles s'affichent une fois, avant le personnage. Lues dans la salle d'attente, elles ne reviennent pas au lancement. */
+let guide = null; // { orga, n }
+const ecransGuide = () => (guide.orga ? guideOrga : guideJoueur)({ amnesie: estAmnesie(), sansCartes: E.sansCartes }).map(x => x.replaceAll('« ', '«\u00a0').replaceAll(' »', '\u00a0»'));
+const ouvrirGuide = (orga = false) => { guide = { orga, n: 0 }; };
+const cleGuide = () => `mg-guide-${CODE}-${E.toi.id}`;
+const guideLu = () => { try { return !!localStorage.getItem(cleGuide()); } catch { return false; } };
+const fermerGuide = () => { if (!guide.orga) try { localStorage.setItem(cleGuide(), '1'); } catch {} guide = null; };
 
 /* ---------- Réseau ---------- */
 const adresse = v => `/api/parties/${CODE}${v ? '/' + v : ''}${COMME ? `?comme=${encodeURIComponent(COMME)}` : ''}`;
@@ -50,7 +61,7 @@ function recevoir(v) {
   if (!v.moi && v.etape === 'jeu') tab = 'orga';
   if (v.moi && !v.moi.decouvert) {
     // Une mise à jour peut arriver avant que le serveur sache qu'on a fini : on ne relance pas la découverte, on le lui redit.
-    if (decouverte) { v.moi.decouvert = true; setTimeout(() => agir('decouvert'), 500); } else if (wiz === null) wiz = 0;
+    if (decouverte) { v.moi.decouvert = true; setTimeout(() => agir('decouvert'), 500); } else if (wiz === null) { wiz = 0; if (!guideLu() && (!guide || guide.orga)) ouvrirGuide(); }
   }
   clearTimeout(finMot);
   v.recu = Date.now();
@@ -85,7 +96,7 @@ async function charger() {
   }
 }
 async function perdu() {
-  source?.close(); source = null; ecran = 'charge'; E = null; K = null; wiz = null; decouverte = false; draw(1);
+  source?.close(); source = null; ecran = 'charge'; E = null; K = null; wiz = null; guide = null; decouverte = false; draw(1);
   try { infos = await requete(adresse('')); ecran = infos.etape === 'abandon' ? 'abandon' : 'rejoindre'; } catch (e) { if (e.code === 404) ecran = 'absente'; else setTimeout(() => { if (ecran === 'charge') perdu(); }, 4000); }
   draw(1);
 }
@@ -164,7 +175,8 @@ const heure = t => {
   const d = new Date(t), h = `${d.getHours()} h ${String(d.getMinutes()).padStart(2, '0')}`, jour = x => new Date(x).setHours(0, 0, 0, 0), n = Math.round((jour(Date.now()) - jour(t)) / 864e5);
   return n === 0 ? h : n === 1 ? `Hier, ${h}` : `${d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}, ${h}`;
 };
-const hd = (tag, k, t) => `<${tag} class="hd"><span>${esc(t)}</span><button type="button" class="q" data-help="${k}" aria-expanded="${help === k}" aria-label="Règle : ${esc(t)}"><span>?</span></button></${tag}>${help === k ? `<p class="rule">${RULES[k]}</p>` : ''}`;
+/** nouveau : la règle reste affichée tant que le joueur n'a pas encore essayé. */
+const hd = (tag, k, t, nouveau = false) => nouveau ? `<${tag} class="hd"><span>${esc(t)}</span></${tag}><p class="rule">${RULES[k]}</p>` : `<${tag} class="hd"><span>${esc(t)}</span><button type="button" class="q" data-help="${k}" aria-expanded="${help === k}" aria-label="Règle : ${esc(t)}"><span>?</span></button></${tag}>${help === k ? `<p class="rule">${RULES[k]}</p>` : ''}`;
 /** Un message reste quelques secondes, même si l'action d'un autre redessine l'écran. */
 let reponse = { texte: '', fin: 0 };
 const erreur = () => `<p class="err" role="status">${esc(msg || (Date.now() < reponse.fin ? reponse.texte : ''))}</p>`;
@@ -174,6 +186,7 @@ const relations = () => autres().filter(p => E.moi.relations[p.id]).map(p => `<d
 const journal = l => `<ul>${l.map(l => `<li style="padding:6px 0"><span class="stat">${heure(l.t)}</span><br>${esc(l.x)}</li>`).join('')}</ul>`;
 const avis = i => `<div class="seg full" role="group" aria-label="Ton avis sur ${nom(i)}">${[['sus', 'Suspect'], ['', 'Sans avis'], ['ok', 'Innocent']].map(([v, t]) => `<button data-mark="${i}|${v}" aria-pressed="${(K.mark[i] || '') === v}">${t}</button>`).join('')}</div>`;
 const indice = mot => E.moi.indices.find(i => i.mot === mot);
+const relire = () => '<button class="line" data-guide="joueur" style="width:100%;margin-top:12px">Revoir les règles</button>';
 const confirmer = (cle, t, oui) => sur === cle ? oui : t;
 
 const WIZ = [
@@ -186,7 +199,7 @@ const WIZ = [
   m => `<h1>Ton mot à placer</h1><p class="big">${esc(m.mot.mot)}</p><p>${RULES.mot}</p>`,
   m => `<h1>Ton signe secret</h1><p>${esc(m.signe.signe)}</p><p>Quelqu'un y répond ? Échangez vos mots de passe. Le tien :</p><p class="big">${esc(m.signe.motDePasse)}</p>`,
   () => `<h1>Ton allié</h1><p>Un seul à la fois. Vous partagez vos indices, et chacun peut trahir l'autre en secret.</p>`,
-  () => `<h1>${esc(E.consigne)}</h1><p>Cherche les cartes cachées et entre leur mot. Certains indices te rendront la mémoire.</p>`];
+  () => `<h1>${esc(E.consigne)}</h1><p>${E.sansCartes ? "Des cartes t'arriveront au fil de la soirée. Montre-les à tous, ou garde-les pour toi." : 'Cherche les cartes cachées et entre leur mot.'} Certains indices te rendront la mémoire.</p>`];
 
 /* ---------- Inviter ---------- */
 /** Le lien ne porte que le code : il ne donne aucun droit et ne dit rien de l'histoire. */
@@ -229,9 +242,9 @@ const V = {
     <h2>Tu as changé de téléphone ?</h2><form id="f-acces"><label for="i-acces">${infos.pin ? "Code d'accès, ou PIN de l'organisateur" : "Code d'accès"}</label><div class="row"><input type="text" id="i-acces" autocomplete="off"${infos.pin ? ' inputmode="numeric"' : ''}><button class="ice">Reprendre</button></div>${infos.pin ? cleLongue('i-acces') : ''}</form>`,
   salle: () => {
     const n = E.salle.filter(m => m.joue).length;
-    return `<h1 style="margin:24px 0 8px">Salle d'attente</h1>${E.toi.orga ? '<p>Invite les autres avec le lien, le QR code ou ce code.</p>' : ''}<p class="code">${E.code}</p><div class="inviter">${invitation()}${E.toi.orga ? code() : `<details id="d-qr"><summary>QR code</summary>${code()}</details>`}</div><p class="soft">Sans le lien : ${esc(location.host)}, puis le code.</p><p class="stat" style="margin-top:20px">${s(n, 'joueur')}, de ${E.min} à ${E.max}</p>
+    return `<h1 style="margin:24px 0 8px">Salle d'attente</h1>${E.toi.orga ? '<button class="ice" data-guide="orga" style="width:100%;margin-bottom:12px">Préparer la soirée</button>' : ''}${E.toi.joue ? '<button class="line" data-guide="joueur" style="width:100%;margin-bottom:16px">Comment on joue</button>' : ''}${E.toi.orga ? '<p>Invite les autres avec le lien, le QR code ou ce code.</p>' : ''}<p class="code">${E.code}</p><div class="inviter">${invitation()}${E.toi.orga ? code() : `<details id="d-qr"><summary>QR code</summary>${code()}</details>`}</div><p class="soft">Sans le lien : ${esc(location.host)}, puis le code.</p><p class="stat" style="margin-top:20px">${s(n, 'joueur')}, de ${E.min} à ${E.max}</p>
     <ul>${E.salle.map(m => `<li class="lk"><i class="${m.enLigne ? 'on' : 'off'}"></i><span>${esc(m.nom)}${m.orga ? ' <span class="soft">organise</span>' : ''}${m.enLigne ? '' : ' <span class="soft">déconnecté</span>'}</span>${E.toi.orga && m.id !== E.toi.id ? `<button data-retirer="${m.id}">${confirmer('r' + m.id, 'Retirer', 'Confirmer')}</button>` : ''}</li>`).join('')}</ul>${erreur()}
-    ${E.toi.orga ? `${E.essai && n < E.max ? '<button class="line" id="b-fictif" style="width:100%;margin-bottom:12px">Ajouter un joueur fictif</button>' : ''}${E.mode === 'amnesie' && n < E.max ? `<label for="i-attendus">Retardataires attendus</label><p class="soft">Leurs noms seront dans la liste des invités dès le début.</p><select id="i-attendus" data-garde style="margin-bottom:12px">${Array.from({ length: E.max - n + 1 }, (_, i) => `<option value="${i}">${i || 'Aucun'}</option>`).join('')}</select>` : ''}${E.mode === 'amnesie' ? '<label for="i-deroule">Déroulé</label><select id="i-deroule" data-garde style="margin-bottom:12px"><option value="continu">En continu</option><option value="scenes">En scènes, avec des entractes</option></select>' : ''}<button class="go" id="b-launch" ${n < E.min ? 'disabled' : ''}>Lancer la partie</button><p style="margin-top:12px"><a class="btn" href="/p/${E.code}/cartes" target="_blank">Cartes à imprimer</a></p><p style="margin-top:12px"><button class="line" data-urgence="abandon" style="width:100%">${confirmer('uabandon', URGENCES.abandon[1], 'Confirmer, la fermer pour tous')}</button></p>` : `<p class="soft">En attente du lancement</p>`}`;
+    ${E.toi.orga ? `${E.essai && n < E.max ? '<button class="line" id="b-fictif" style="width:100%;margin-bottom:12px">Ajouter un joueur fictif</button>' : ''}${E.mode === 'amnesie' && n < E.max ? `<label for="i-attendus">Retardataires attendus</label><p class="soft">Leurs noms seront dans la liste des invités dès le début.</p><select id="i-attendus" data-garde style="margin-bottom:12px">${Array.from({ length: E.max - n + 1 }, (_, i) => `<option value="${i}">${i || 'Aucun'}</option>`).join('')}</select>` : ''}${E.mode === 'amnesie' ? '<label for="i-deroule">Déroulé</label><select id="i-deroule" data-garde style="margin-bottom:12px"><option value="continu">En continu</option><option value="scenes">En scènes, avec des entractes</option></select>' : ''}<label for="i-cartes">Indices</label><select id="i-cartes" data-garde style="margin-bottom:12px"><option value="">Cartes à imprimer et à cacher</option>${[[60, '1 h'], [120, '2 h'], [180, '3 h']].map(([n, t]) => `<option value="${n}">Sans cartes, donnés par l'app en ${t}</option>`).join('')}</select><button class="go" id="b-launch" ${n < E.min ? 'disabled' : ''}>Lancer la partie</button><p style="margin-top:12px"><a class="btn" href="/p/${E.code}/cartes" target="_blank">Cartes à imprimer</a></p><p style="margin-top:12px"><button class="line" data-urgence="abandon" style="width:100%">${confirmer('uabandon', URGENCES.abandon[1], 'Confirmer, la fermer pour tous')}</button></p>` : `<p class="soft">En attente du lancement</p>`}`;
   },
   moi: () => {
     const m = E.moi, c = P(m.id);
@@ -242,7 +255,7 @@ const V = {
     <h2>Tes souvenirs</h2><div class="hole">${esc(m.nuit)}</div>
     ${m.souvenirs.map(x => `<div class="paper ice-p"><h3>${esc(x.titre)}</h3><p>${esc(x.texte)}</p></div>`).join('')}
     ${m.manque ? '<div class="hole">Souvenir manquant</div>' : ''}
-    <h2>Ce que tu sais des autres</h2><div>${relations()}</div><button class="line" id="w-again" style="width:100%;margin-top:24px">Revoir la présentation</button>`;
+    <h2>Ce que tu sais des autres</h2><div>${relations()}</div><button class="line" id="w-again" style="width:100%;margin-top:24px">Revoir la présentation</button>${relire()}`;
   },
   mis: () => {
     const m = E.moi, g = m.signe, al = Object.keys(m.allies), loyal = al.some(i => m.allies[i] === 1), libres = autres().filter(p => !m.denonces.includes(p.id)), possibles = autres().filter(p => !m.allies[p.id]);
@@ -252,12 +265,12 @@ const V = {
     <div class="paper ice-p">${hd('h3', 'signe', g.titre)}<p><b>Votre signe :</b> ${esc(g.signe)}</p><p><b>Ton mot de passe :</b> ${esc(g.motDePasse)}</p>
     ${g.reconnus.length ? `<p><b>Reconnu : ${g.reconnus.map(nom).join(', ')}.</b> ${esc(g.secret)}</p>` : ''}
     <form id="f-sign"><label for="i-sign">Mot de passe reçu</label><div class="row"><input type="text" id="i-sign" data-garde autocomplete="off" autocapitalize="characters" spellcheck="false"><button>Vérifier</button></div></form></div>
-    ${hd('h2', 'ally', 'Alliance')}
+    ${hd('h2', 'ally', 'Alliance', !al.length && !m.envoyees.length)}
     ${m.offres.map(i => `<div class="paper"><h3>${nomJoue(i)}, te propose une alliance</h3><div class="row"><button class="go" style="flex:1" data-yes="${i}">Accepter</button><button class="line" style="flex:1" data-no="${i}">Refuser</button></div></div>`).join('')}
     ${al.map(i => `<div class="pers">${face(i)}<div><h3>${nom(i)}</h3><p>${m.allies[i] === 2 ? 'Trahison secrète' : 'Indices partagés'}</p></div>${m.allies[i] === 1 ? `<button class="line full" data-bet="${i}">${confirmer('t' + i, 'Trahir en secret', 'Confirmer la trahison')}</button>` : ''}</div>`).join('')}
     ${loyal ? '' : m.envoyees.length ? `<div class="row"><p style="flex:1;margin:0">Proposition envoyée à ${m.envoyees.map(nom).join(', ')}</p><button id="a-annuler">Annuler</button></div>` : possibles.length ? `<label for="i-ally">Proposer à</label><div class="row"><select id="i-ally" data-garde style="flex:1 1 100%">${possibles.map(p => `<option value="${p.id}">${nomJoue(p.id)}</option>`).join('')}</select><button class="ice" id="a-send">Proposer</button></div>` : ''}
     ${hd('h2', 'ruse', 'Tromperies et défis')}<ul>${m.missions.map((x, i) => chk('miss', i, x.texte, x.fait)).join('')}</ul>
-    ${hd('h2', 'deno', 'Dénoncer un mot')}
+    ${hd('h2', 'deno', 'Dénoncer un mot', !m.denonces.length)}
     ${libres.length ? `<form id="f-deno"><label for="i-dw">Un seul essai par personne</label><div class="row"><select id="i-dw" data-garde style="flex:1 1 100%">${libres.map(p => `<option value="${p.id}">${nomJoue(p.id)}</option>`).join('')}</select><input type="text" id="i-dm" data-garde aria-label="Le mot entendu" autocomplete="off" placeholder="Le mot entendu"><button class="ice">Dénoncer</button></div></form>` : '<p>Tous les essais sont faits</p>'}`;
   },
   enq: () => {
@@ -265,7 +278,7 @@ const V = {
     if (sub === 'car') return tete + carnet();
     const m = E.moi, allie = Object.keys(m.allies).find(i => m.allies[i] === 1);
     const origine = i => i.partage ? `Versé au dossier par ${i.par ? nom(i.par) : "l'organisation"}` : i.trouve ? (allie ? `Partagé avec ${nom(allie)}` : "Tu ne l'as montré à personne") : `Reçu grâce à ton alliance avec ${nom(i.recu)}`;
-    return `${tete}<form id="f-code"><label for="i-code">Mot de la carte</label><div class="row"><input type="text" id="i-code" data-garde autocapitalize="characters" autocomplete="off" spellcheck="false"><button class="ice">Entrer</button></div>${erreur()}</form>
+    return `${tete}${E.sansCartes ? `<p>Des cartes t'arrivent au fil de la soirée. Celles des autres, il faut les leur demander.</p>${erreur()}` : `<form id="f-code"><label for="i-code">Mot de la carte</label><div class="row"><input type="text" id="i-code" data-garde autocapitalize="characters" autocomplete="off" spellcheck="false"><button class="ice">Entrer</button></div>${erreur()}</form>`}
     <h2>Indices</h2>${m.indices.length ? m.indices.map(i => `<div class="paper"><h3>${esc(i.titre)}</h3><p>${esc(i.texte)}</p>${(i.notes ?? []).map(n => `<p class="crayon">${K.marges[i.mot]?.includes(n) ? '' : '<b>Nouveau</b> '}Au crayon : « Demandez à ${esc(n)} »</p>`).join('')}<p class="dim">${origine(i)}${K.wrong[i.mot] ? '. Fausse piste.' : '.'}</p><div class="row">${i.partage ? '' : `<button class="go" style="flex:1 1 100%" data-share="${esc(i.mot)}">Montrer à tous</button>`}<button class="line" style="flex:1" data-wrong="${esc(i.mot)}">${K.wrong[i.mot] ? 'À garder' : 'Fausse piste ?'}</button><button class="line" style="flex:1" data-note="c|${esc(i.mot)}">Noter</button></div></div>`).join('') : '<div class="hole">Aucun indice</div>'}`;
   },
   table: () => `<h1 style="margin:24px 0 8px">Autour de la table</h1>
@@ -295,15 +308,26 @@ const V = {
   },
   orga: () => {
     const o = E.orga;
-    return `<h1 style="margin:24px 0 8px">Organisation</h1>${retardataire()}
+    return `<h1 style="margin:24px 0 8px">Organisation</h1>${guideOrganiser()}${retardataire()}
     <h2>Les joueurs</h2>${o.membres.filter(m => m.perso || m.id !== E.toi.id).map(m => `<div class="pers">${m.perso ? face(m.perso) : '<span class="face"></span>'}<div><h3>${esc(m.nom)}</h3><p>${m.perso ? `${nom(m.perso)}. ` : ''}${m.etat}${m.accuse ? ', a accusé' : ''}${m.enLigne ? '' : ', déconnecté'}</p></div>
       ${m.id === E.toi.id ? '' : `<div class="full row">${m.perso ? `<button style="flex:1" data-abs="${m.id}">${m.pause ? 'De retour' : 'Absent'}</button>` : ''}${E.essai && m.enLigne && m.perso ? `<a class="btn" style="flex:1" href="/p/${E.code}?comme=${m.id}" target="_blank">Son téléphone</a>` : `<button class="line" style="flex:1" data-acces="${m.id}">Nouveau téléphone</button>`}</div>`}${cles[m.id] ? `<div class="full paper"><p>Code d'accès, valable 30 min</p><p class="big">${cles[m.id]}</p></div>` : ''}</div>`).join('')}
-    <h2>Enveloppes à cacher</h2><p class="soft">Sans les ouvrir</p><ul>${o.enveloppes.map((on, i) => chk('env', i, `Enveloppe ${i + 1}`, on)).join('')}</ul><a class="btn" href="/p/${E.code}/cartes" target="_blank">Cartes à imprimer</a>
+    ${orgaCartes()}
     <h2>Table bloquée</h2><button class="ice" id="b-help" style="width:100%" ${o.reste ? '' : 'disabled'}>Révéler un indice à tous</button>${erreur()}
     <h2>Dénouement</h2><p>${s(o.scelles, 'accusation')} scellée${o.scelles > 1 ? 's' : ''} sur ${E.table.length}</p><button class="go" id="b-open" ${E.ouvert || !o.scelles ? 'disabled' : ''}>${E.ouvert ? 'Dénouement ouvert' : confirmer('fin', 'Ouvrir le dénouement', 'Confirmer, plus de retour possible')}</button>
     ${urgence()}
     ${E.moi ? '<p style="margin-top:20px"><button class="line" id="b-back" style="width:100%">Revenir à ma fiche</button></p>' : E.fin ? V.fin() : ''}`;
   },
+};
+
+const guideOrganiser = () => '<button class="line" data-guide="orga" style="width:100%;margin-bottom:12px">Mener la soirée</button>';
+
+/* ---------- Cartes, côté organisateur ---------- */
+/** À cacher dans la maison, ou données par l'app. Rien n'indique à qui elles vont. */
+const orgaCartes = () => {
+  const o = E.orga, c = o.cartes;
+  if (!c) return `<h2>Enveloppes à cacher</h2><p class="soft">Sans les ouvrir</p><ul>${o.enveloppes.map((on, i) => chk('env', i, `Enveloppe ${i + 1}`, on)).join('')}</ul><a class="btn" href="/p/${E.code}/cartes" target="_blank">Cartes à imprimer</a>`;
+  const n = Math.ceil(c.reste / 60000), quand = E.ouvert || !o.reste ? '' : c.suspendu ? 'Distribution en pause.' : E.scene && !E.scene.active ? 'La suite à la prochaine scène.' : `La suivante dans ${n > 1 ? `${n} min` : 'moins d\'une minute'}.`;
+  return `<h2>Les cartes</h2><p>${c.donnees ? `${s(c.donnees, 'carte')} sur ${c.total} ${c.donnees > 1 ? 'sont arrivées' : 'est arrivée'} chez les joueurs` : `${c.total} cartes à donner`}. ${quand}</p>${quand ? `<div class="row"><button class="ice" style="flex:1" id="b-carte">En donner une</button><button class="line" style="flex:1" id="b-suspendre">${c.suspendu ? 'Reprendre' : 'Mettre en pause'}</button></div>` : ''}`;
 };
 
 /* ---------- Urgence ----------
@@ -318,13 +342,13 @@ const URGENCES = {
 const ABANDON = 'Confirmer, la fermer pour tous sans la solution';
 const urgence = () => {
   const o = E.orga, amn = estAmnesie(), oui = { lever: amn && !E.ouvert, reveil: amn && !E.ouvert, cartes: o.reste > 0 && !E.ouvert, tour: amn && o.tour && !o.tour.possible, fin: !E.pourTous, abandon: !E.ouvert };
-  return `<details id="d-urgence" class="urgence"><summary>Urgence</summary>${Object.keys(URGENCES).filter(k => oui[k]).map(k => `<p>${URGENCES[k][0]}</p><button class="line" data-urgence="${k}">${confirmer('u' + k, URGENCES[k][1], k === 'fin' ? 'Confirmer, la partie sera finie' : k === 'abandon' ? ABANDON : 'Confirmer')}</button>`).join('')}
+  return `<details id="d-urgence" class="urgence"><summary>Urgence</summary>${Object.keys(URGENCES).filter(k => oui[k]).map(k => `<p>${k === 'cartes' && E.sansCartes ? "L'enquête n'avance pas" : URGENCES[k][0]}</p><button class="line" data-urgence="${k}">${confirmer('u' + k, URGENCES[k][1], k === 'fin' ? 'Confirmer, la partie sera finie' : k === 'abandon' ? ABANDON : 'Confirmer')}</button>`).join('')}
     <p><b>Un joueur est coincé ?</b> ${amn ? '« Envoyer un souvenir », à côté de son prénom.' : 'Révèle un indice à tous.'}</p><p><b>Un joueur est parti ?</b> « Absent », à côté de son prénom.</p><p><b>Un téléphone est perdu ?</b> « Nouveau téléphone », à côté du prénom. Si c'est le tien, ouvre la partie ailleurs et entre ton PIN, ou ta clé d'organisateur, comme code d'accès.</p></details>`;
 };
 
 /* ---------- Carnet ---------- */
 const note = n => `<div class="note"><div class="row"><b>${esc(n.k)}</b><small>${heure(n.t)}</small></div><p>${esc(n.x)}</p>${n.who.length || n.q !== '' || n.c ? `<div class="refs">${n.who.filter(P).map(i => `<span>${face(i)}${prenom(i)}</span>`).join('')}${n.q !== '' ? `<span>${esc(E.questions[n.q])}</span>` : ''}${n.c && indice(n.c) ? `<span>${esc(indice(n.c).titre)}</span>` : ''}</div>` : ''}<div class="row"><button data-edit="${n.id}">Modifier</button><button data-del="${n.id}">${confirmer('n' + n.id, 'Effacer', 'Effacer pour de bon')}</button></div></div>`;
-const { V: VA, WIZ: WIZA, hypothese, annonce } = amnesie({ E: () => E, K: () => K, choix: () => pick, choixMort: () => pickMort, choixCorbeau: () => pickCorbeau, cles: () => cles, esc, s, nom, face, autres, avis, chk, erreur, journal, dossier: i => dossier(i), confirmer, hd, heure, retardataire, fin: () => V.fin(), urgence: () => urgence(), P });
+const { V: VA, WIZ: WIZA, hypothese, annonce } = amnesie({ E: () => E, K: () => K, choix: () => pick, choixMort: () => pickMort, choixCorbeau: () => pickCorbeau, cles: () => cles, esc, s, nom, face, autres, avis, chk, erreur, journal, dossier: i => dossier(i), confirmer, hd, heure, retardataire, relire, guideOrganiser: () => guideOrganiser(), orgaCartes: () => orgaCartes(), fin: () => V.fin(), urgence: () => urgence(), P });
 /** Au dénouement : le nom annoncé à la table, le nom adopté en secret, le vrai. */
 const identite = x => {
   const dits = E.tours.annonces.filter(a => a.id === x.id).map(a => a.nom ?? 'Hors liste').filter((n, i, l) => n !== l[i - 1]);
@@ -406,8 +430,10 @@ const finVue = () => !E.ouvert ? 0 : E.fin ? 2 : 1;
 const cleScene = () => `${E.scene.n}-${E.scene.active}`;
 function voile() {
   const o = $('#over'), m = E?.moi; let h = '', mem = false, u;
-  if (!m || ecran !== 'jeu') h = '';
-  else if (cache) h = `<h1>Écran caché</h1><button class="go" id="o-close">Reprendre</button>`;
+  if (!E || !['salle', 'jeu'].includes(ecran)) h = '';
+  else if (cache && m) h = `<h1>Écran caché</h1><button class="go" id="o-close">Reprendre</button>`;
+  else if (guide) { const n = guide.n, l = ecransGuide(), z = l.length; h = `<div class="prog" role="img" aria-label="Étape ${n + 1} sur ${z}">${l.map((_, i) => `<i class="${i <= n ? 'on' : ''}"></i>`).join('')}</div><div class="wiz">${l[n]}</div><div class="row">${n ? '<button class="line" id="g-prev">Retour</button>' : ''}<button class="go" id="g-next" style="flex:1;width:auto">${n < z - 1 ? 'Suivant' : "J'ai compris"}</button></div>${n < z - 1 ? '<button id="g-skip" class="skip">Passer</button>' : ''}`; }
+  else if (!m || ecran !== 'jeu') h = '';
   else if (wiz !== null) { const n = wiz, W = etapes(), z = W.length; h = `<div class="prog" role="img" aria-label="Étape ${n + 1} sur ${z}">${W.map((_, i) => `<i class="${i <= n ? 'on' : ''}"></i>`).join('')}</div><div class="wiz">${W[n](m)}</div><div class="row">${n ? '<button class="line" id="w-prev">Retour</button>' : ''}<button class="go" id="w-next" style="flex:1;width:auto">${!n ? 'Découvrir' : n < z - 1 ? 'Suivant' : 'Commencer'}</button></div>${n < z - 1 ? '<button id="w-skip" class="skip">Passer</button>' : ''}`; }
   else if (m.pause) h = `<h1>Tu es en pause</h1><button class="go" id="o-resume">Reprendre la partie</button>`;
   else if (m.resume) h = `<h1>Pendant ton absence</h1>${m.resume.length ? journal(m.resume) : "<p>Il ne s'est rien passé.</p>"}<button class="go" id="o-recap" style="margin-top:20px">Continuer</button>`;
@@ -419,6 +445,7 @@ function voile() {
   else if (tab !== 'orga' && (u = m.lettres?.findIndex(x => !x.lu)) >= 0) { mem = true; h = `<h1>Une lettre anonyme</h1><p>${esc(m.lettres[u].texte)}</p><p><b>Le corbeau</b></p><button class="go" data-lettre="${u}">Garder ça pour moi</button>`; }
   else if (tab !== 'orga' && (u = m.poche?.findIndex(x => !x.lu)) >= 0) { mem = true; h = `<h1>Dans ta poche</h1><h3 style="margin-bottom:12px">${esc(m.poche[u].objet)}</h3><p>${esc(m.poche[u].idee)}</p>${m.poche[u].doute ? `<p>${esc(m.poche[u].doute)}</p>` : ''}<button class="go" data-objet="${u}">Garder ça pour moi</button>`; }
   else if (tab !== 'orga' && (u = m.montres?.findIndex(x => !x.lu)) >= 0) { mem = true; h = `<h1>${nom(m.montres[u].de)} te montre un objet</h1><p>${esc(m.montres[u].objet)}</p>${m.montres[u].texte ? `<p>${esc(m.montres[u].texte)}</p>` : ''}<button class="go" data-montre="${u}">J'ai vu</button>`; }
+  else if (tab !== 'orga' && !E.fin && (u = m.cartes?.length && indice(m.cartes[0]))) { mem = true; h = `<h1>Tu trouves une carte</h1><h3 style="margin-bottom:12px">${esc(u.titre)}</h3><p>${esc(u.texte)}</p><button class="go" data-carte="${esc(u.mot)}">Garder ça pour moi</button><button class="skip" data-montrecarte="${esc(u.mot)}">Montrer à tous</button>`; }
   else if (tab !== 'orga' && (u = m.souvenirs.find(x => !x.lu))) { mem = true; h = `<h1>Un souvenir te revient</h1><h3 style="margin-bottom:12px">${esc(u.titre)}</h3><p>${esc(u.texte)}</p>${u.coupable ? '<p><b>À partir de maintenant, mens.</b></p>' : ''}<button class="go" data-mem="${esc(u.id)}">Garder ça pour moi</button>`; }
   const avant = o.hidden, change = poses.over !== (h ? `<div>${h}</div>` : '');
   o.className = mem ? 'mem' : ''; poserHtml(o, h ? `<div>${h}</div>` : ''); o.hidden = !h; document.body.style.overflow = h ? 'hidden' : '';
@@ -525,6 +552,7 @@ document.addEventListener('click', async e => {
   else if (d.share) await agir('partager', { mot: d.share });
   else if (d.wrong) { K.wrong[d.wrong] = !K.wrong[d.wrong]; note = true; }
   else if (d.help) help = help === d.help ? null : d.help;
+  else if (d.guide) ouvrirGuide(d.guide === 'orga');
   else if (d.sub) { sub = d.sub; haut = 1; }
   else if (d.view) view = d.view;
   else if (d.kind) { K.draft.k = d.kind; note = true; }
@@ -564,6 +592,8 @@ document.addEventListener('click', async e => {
   else if (d.abs) await agir('absent', { id: d.abs, on: !E.orga.membres.find(m => m.id === d.abs).pause });
   else if (d.acces) { const r = await agir('acces', { id: d.acces }); if (r) cles = { [r.acces.id]: r.acces.cle }; }
   else if (d.retirer) { if (certain('r' + d.retirer)) await agir('retirer', { id: d.retirer }); }
+  else if (d.carte) await agir('carteLue', { mot: d.carte });
+  else if (d.montrecarte) await agir('partager', { mot: d.montrecarte });
   else if (d.mem) await agir('lu', { id: estAmnesie() ? +d.mem : d.mem });
   else switch (b.id) {
     case 'b-hide': cache = cacheGarde(true); break; case 'o-close': cache = cacheGarde(false); break;
@@ -575,13 +605,15 @@ document.addEventListener('click', async e => {
     case 'o-fin': K.fin = finVue(); note = true; tab = 'acc'; haut = 1; break;
     case 'o-tour': K.tour = E.tours.n; note = true; break; case 'o-devoiler': K.tour = E.tours.n; note = true; tab = 'table'; haut = 1; break;
     case 'b-scene': if (await agir('scene', { on: !E.scene.active }) && K) { K.scene = cleScene(); note = true; } break;
-    case 'f-annuler': await agir('annulerFace'); break; case 'b-launch': await agir('lancer', { attendus: +($('#i-attendus')?.value ?? 0), scenes: $('#i-deroule')?.value === 'scenes' }); break;
+    case 'f-annuler': await agir('annulerFace'); break; case 'b-launch': await agir('lancer', { attendus: +($('#i-attendus')?.value ?? 0), scenes: $('#i-deroule')?.value === 'scenes', sansCartes: +$('#i-cartes').value }); break;
+    case 'g-next': if (++guide.n >= ecransGuide().length) fermerGuide(); break; case 'g-prev': guide.n--; break; case 'g-skip': fermerGuide(); break;
     case 'w-next': wiz++; if (wiz >= etapes().length) { wiz = null; tab = 'moi'; haut = 1; } break;
     case 'w-prev': wiz--; break; case 'w-skip': wiz = null; break; case 'w-again': wiz = 1; break;
     case 'n-new': comp = true; break; case 'n-cancel': K.draft = blank(); comp = false; note = true; break;
     case 'w-ok': await agir('motPlace'); break;
     case 'a-send': await agir('proposer', { qui: $('#i-ally').value }); break; case 'a-annuler': await agir('annulerOffre'); break;
     case 'b-pause': await agir('pause', { on: true }); break; case 'o-resume': await agir('pause', { on: false }); break; case 'o-recap': await agir('resumeLu'); break;
+    case 'b-carte': await agir('carte'); break; case 'b-suspendre': await agir('suspendre', { on: !E.orga.cartes.suspendu }); break;
     case 'b-help': await agir('reveler'); break;
     case 'b-open': if (certain('fin')) await agir('denouement'); break;
     case 'b-seal': if (!(pick ?? E.moi.accuse)) msg = "Choisis d'abord un suspect."; else if (await agir('accuser', { qui: pick ?? E.moi.accuse, pourquoi: K.why, ...(estAmnesie() ? { mort: (pickMort ?? E.moi.accuseMort) || null, corbeau: (pickCorbeau ?? E.moi.accuseCorbeau) || null } : {}) })) { pick = null; haut = E.ouvert; } break;

@@ -235,11 +235,13 @@ export function demarrer({ port = 3000, hote = '127.0.0.1', livrees = path.join(
 
   // Un battement régulier garde la connexion ouverte et permet au téléphone de voir qu'elle est morte.
   const pouls = setInterval(() => { for (const s of flux.values()) for (const c of s) c.res.write('event: pouls\ndata: {}\n\n'); }, 20_000);
+  // Sans cartes : la distribution n'avance que si un téléphone est connecté. Une nuit sans personne ne distribue rien.
+  const donne = setInterval(() => { for (const code of [...flux.keys()]) try { const P = stock.lire(code); if (P && jeu.avancer(P)) { enregistrer(P); diffuser(P); } } catch (e) { stock.memoire.delete(code); console.error(e); } }, 5000);
   const menage = setInterval(() => {
     const t = Date.now(); for (const [k, e] of essais) if (e.fin < t) essais.delete(k); organisateur.menage(t);
     stock.liberer(code => flux.has(code));
   }, 600_000);
-  const arreter = () => new Promise(ok => { clearInterval(pouls); clearInterval(menage); presence.forEach(clearTimeout); serveur.close(ok); serveur.closeAllConnections(); });
+  const arreter = () => new Promise(ok => { clearInterval(pouls); clearInterval(menage); clearInterval(donne); presence.forEach(clearTimeout); serveur.close(ok); serveur.closeAllConnections(); });
   return new Promise((ok, non) => { serveur.once('error', non); serveur.listen(port, hote, () => ok({ port: serveur.address().port, arreter, scenarios })); });
 }
 
