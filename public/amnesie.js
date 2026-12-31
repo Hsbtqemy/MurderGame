@@ -1,5 +1,5 @@
 // Écrans propres au mode amnésie. Tout ce qui est commun (carnet, indices, dénouement) reste dans app.js.
-export function amnesie({ E, K, choix, choixMort, choixCorbeau, cles, esc, s, nom, face, autres, avis, chk, erreur, journal, dossier, confirmer, hd, heure, retardataire, relire, guideOrganiser, orgaCartes, fin, urgence, P }) {
+export function amnesie({ E, K, choix, choixMort, choixCorbeau, cles, esc, s, nom, face, autres, avis, chk, erreur, journal, dossier, confirmer, hd, heure, retardataire, offres, relire, guideOrganiser, orgaCartes, fin, urgence, P }) {
   const HORS = 'Je ne suis pas sur la liste';
   const entracte = () => !!E().scene && !E().scene.active;
   // Pendant l'entracte, les attentes sont figées à leur valeur de réception.
@@ -48,7 +48,6 @@ export function amnesie({ E, K, choix, choixMort, choixCorbeau, cles, esc, s, no
   const alliance = m => {
     const al = Object.keys(m.allies), possibles = autres().filter(p => !m.allies[p.id]);
     return `${hd('h2', 'pacte', 'Alliance', !al.length && !m.envoyees.length)}
-    ${m.offres.map(i => `<div class="paper"><h3>${nom(i)} te propose une alliance</h3><div class="row"><button class="go" style="flex:1" data-yes="${i}">Accepter</button><button class="line" style="flex:1" data-no="${i}">Refuser</button></div></div>`).join('')}
     ${al.map(i => `<div class="pers">${face(i)}<div><h3>${nom(i)}</h3><p>${m.allies[i] === 2 ? 'Trahison secrète' : 'Indices partagés'}</p>${m.impressions[i] ? `<p>${esc(m.impressions[i])}</p>` : ''}</div>${m.allies[i] === 1 ? `<button class="line full" data-bet="${i}">${confirmer('t' + i, 'Trahir en secret', 'Confirmer la trahison')}</button>` : ''}</div>`).join('')}
     ${al.some(i => m.allies[i] === 1) ? '' : m.envoyees.length ? `<div class="row"><p style="flex:1;margin:0">Proposition envoyée à ${m.envoyees.map(nom).join(', ')}</p><button id="a-annuler">Annuler</button></div>` : possibles.length ? `<label for="i-ally">Proposer à</label><div class="row"><select id="i-ally" data-garde style="flex:1 1 150px;width:auto">${possibles.map(p => `<option value="${p.id}">${esc(p.nom)}</option>`).join('')}</select><button class="ice" id="a-send">Proposer</button></div>` : ''}`;
   };
@@ -91,7 +90,7 @@ export function amnesie({ E, K, choix, choixMort, choixCorbeau, cles, esc, s, no
   const V = {
     moi: () => {
       const m = E().moi, f = m.fiche;
-      return `<div class="who">${silhouette(m.genre)}<div><h1 style="font-size:34px">${f ? esc(f.nom ?? 'Hors liste') : 'Qui suis-je ?'}</h1>${QUI[m.genre] ? `<p>${QUI[m.genre]}</p>` : ''}</div></div>${erreur()}${traits(m)}
+      return `<div class="who">${silhouette(m.genre)}<div><h1 style="font-size:34px">${f ? esc(f.nom ?? 'Hors liste') : 'Qui suis-je ?'}</h1>${QUI[m.genre] ? `<p>${QUI[m.genre]}</p>` : ''}</div></div>${erreur()}${offres(m)}${traits(m)}
       ${f ? `${f.surListe ? '' : '<p class="stat">Ton nom n\'est pas sur la liste</p>'}<p>${esc(f.bio)}</p>${changer(m)}` : nommer(m)}
       <div class="paper"><h3>Ton tic</h3><p>${esc(m.tic)}</p></div>
       ${f ? `<details id="d-secret"><summary>Ton secret</summary><div class="paper"><p>${esc(f.secret)}</p></div>${sabotage(m)}${corbeau(m)}</details>` : ''}

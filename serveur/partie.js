@@ -43,11 +43,13 @@ const etatJoueur = m => m.pause ? 'En pause' : !m.decouvert ? 'Découvre son rô
 const joueurs = P => P.membres.filter(m => m.joue);
 
 /* ---------- Écriture ---------- */
+/** À qui m a donné chaque carte : après une trahison, l'app s'en souvient encore. */
+const retenirDon = (m, mot, a) => { const l = (m.donnes ??= {})[mot] ??= []; if (!l.includes(a)) l.push(a); };
 /** Transmet à l'allié ce que m vient de trouver, tant que m est loyal. */
 const transmettre = (P, m, mots) => {
   const a = loyalA(m); if (!a) return;
   const allie = tenu(P, a);
-  mots.forEach(x => { allie.recus[x] ??= m.perso; });
+  mots.forEach(x => { allie.recus[x] ??= m.perso; retenirDon(m, x, a); });
 };
 const partager = (P, t, mot, par) => {
   if (estPartage(P, mot)) return;
@@ -301,7 +303,7 @@ export function vue(P, id, { t = Date.now(), enLigne = new Set(), portrait = () 
       denonces: Object.keys(m.denonces), allies: m.allies, offres: m.offres.filter(o => !m.allies[o]),
       envoyees: js.filter(x => x.offres.includes(m.perso) && !m.allies[x.perso]).map(x => x.perso),
       indices: k.map(x => { const p = P.partages.find(p => p.mot === x), i = indice(P, x);
-        return { mot: x, titre: i.titre, texte: i.texte, partage: !!p, par: p?.par ?? null, trouve: m.trouves.includes(x), recu: m.recus[x] ?? null }; }),
+        return { mot: x, titre: i.titre, texte: i.texte, partage: !!p, par: p?.par ?? null, trouve: m.trouves.includes(x), recu: m.recus[x] ?? null, donne: m.donnes?.[x] ?? [] }; }),
       // Ce qu'un joueur en pause a laissé, lisible seulement par qui connaît les bons indices.
       relais: Object.fromEntries(js.filter(x => x !== m && x.pause && cast.get(x.perso).relais).map(x => { const r = cast.get(x.perso).relais; return [x.perso, r.besoin.every(b => k.includes(b)) ? r.texte : null]; })),
       decouvert: m.decouvert, pause: m.pause, accuse: m.accuse, pourquoi: m.pourquoi,
