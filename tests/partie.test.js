@@ -123,6 +123,8 @@ test('une trahison reste invisible pour l\'allié trahi', () => {
   assert.equal(JSON.stringify({ ...vue(P, 'irene'), rev: 0 }), avant);
   fait(P, 'irene', { type: 'indice', mot: 'SONATE' });
   assert.ok(vue(P, 'ada').moi.indices.some(i => i.mot === 'SONATE'));
+  // Le traître voit encore à qui sa carte est allée, et que la suivante n'est allée nulle part.
+  assert.deepEqual(vue(P, 'ada').moi.indices.filter(i => i.trouve).map(i => [i.mot, i.donne]).sort(), [['CORBEAU', []], ['PAVOT', ['irene']]]);
 });
 
 test('le coupable apprend son rôle par ses souvenirs, puis reçoit sa mission', () => {

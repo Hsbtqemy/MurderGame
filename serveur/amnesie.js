@@ -190,7 +190,7 @@ export function arriver(P, m, t) {
 }
 
 /* ---------- Écriture ---------- */
-const transmettre = (P, m, mots) => { const a = loyalA(m); if (a) mots.forEach(x => { tenu(P, a).recus[x] ??= m.id; }); };
+const transmettre = (P, m, mots) => { const a = loyalA(m); if (a) mots.forEach(x => { tenu(P, a).recus[x] ??= m.id; const l = (m.donnes ??= {})[x] ??= []; if (!l.includes(a)) l.push(a); }); };
 const allier = (P, m, autre) => {
   exiger(!loyalA(m) && !loyalA(autre), "L'un de vous est déjà engagé dans une alliance.");
   m.allies[autre.id] = 1; autre.allies[m.id] = 1;
@@ -499,7 +499,7 @@ export function completerVue(P, m, v, { t, enLigne }) {
         noms: v.liste.filter(n => n !== nomPorte(P, m)).map(nom => ({ nom, rumeur: T(H.corbeau.rumeurs[[...H.personnages, H.mort, ...H.absents].find(x => x.nom === nom).id]) })) }, score: score(P, m),
       allies: m.allies, offres: m.offres.filter(o => !m.allies[o]), envoyees: js.filter(x => x.offres.includes(m.id) && !m.allies[x.id]).map(x => x.id),
       indices: k.map(x => { const p = P.partages.find(p => p.mot === x), i = indice(P, x);
-        return { mot: x, titre: T(i.titre), texte: T(i.texte), notes: notesDe(P, i, stade), partage: !!p, par: p?.par ?? null, trouve: m.trouves.includes(x), recu: m.recus[x] ?? null }; }),
+        return { mot: x, titre: T(i.titre), texte: T(i.texte), notes: notesDe(P, i, stade), partage: !!p, par: p?.par ?? null, trouve: m.trouves.includes(x), recu: m.recus[x] ?? null, donne: m.donnes?.[x] ?? [] }; }),
       relais: Object.fromEntries(js.filter(x => x !== m && x.pause && fiche(P, x.perso).relais).map(x => { const r = fiche(P, x.perso).relais; return [x.id, r.besoin.every(b => k.includes(b)) ? T(r.texte) : null]; })),
       decouvert: m.decouvert, pause: m.pause, accuse: m.accuse, accuseMort: m.accuseMort, accuseCorbeau: m.accuseCorbeau, pourquoi: m.pourquoi,
       resume: m.resume === null ? null : P.journal.slice(m.resume).filter(l => l.qui !== m.id).map(({ t, x }) => ({ t, x })),
